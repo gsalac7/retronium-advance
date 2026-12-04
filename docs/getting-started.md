@@ -164,7 +164,7 @@ plain-English hint. Click the file name to jump there; the line is highlighted i
 
 ## Where next
 
-- [The example games](examples.md): five games to take apart.
+- [The example games](examples.md): six games to take apart.
 - [Console specification](console-spec.md): what the machine can do.
 - [API reference](api-reference.md): every function, with examples.
 - [Putting it on the web](deploying.md): share a finished game, or host the whole workshop.
