@@ -80,6 +80,7 @@ See [docs/deploying.md](docs/deploying.md).
 ```sh
 npm test        # console core, export bundle, and every example played for 20 seconds, all without a browser
 npm run docs    # regenerate docs/api-reference.md
+npm run games   # save the example games into games/ for play.html
 ```
 
 No dependencies are needed to run or test it (Node 18+ for the tests and the little dev server).

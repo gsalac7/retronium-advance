@@ -86,6 +86,19 @@ export const twice = (n) => n * 2;`,
   console.log('missing file + syntax error reported:', errors[0].message);
 }
 
+// 3b. Two files may import each other (world <-> battle), as long as they use each other inside functions.
+{
+  const { rt } = makeRuntime();
+  logs.length = 0; errors.length = 0;
+  assert.equal(rt.boot(project({
+    'main.js': `import { world } from './world.js';\nfunction init() { log(world.go()); }`,
+    'world.js': `import { battle } from './battle.js';\nexport const world = { name: "world", go() { return battle.back(); } };`,
+    'battle.js': `import { world } from './world.js';\nexport const battle = { back() { return "back to " + world.name; } };`,
+  })), true, JSON.stringify(errors));
+  assert.equal(logs[0], 'back to world');
+  console.log('files that import each other ok');
+}
+
 // 4. transform keeps line counts; paths resolve.
 {
   const src = `import {\n  a,\n  b as c\n} from './x.js';\nexport function f() {}\nexport const k = 1;\nexport { a, c as d };\n`;

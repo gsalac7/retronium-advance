@@ -10,6 +10,7 @@ from here). The owner uses it to build a JRPG and likes simple, warm, plain-spok
 npm run dev      # serve at http://localhost:8378 (ES modules won't load from file://)
 npm test         # headless: console core, export bundle, every example game played for 20 s
 npm run docs     # rewrite docs/api-reference.md from src/help/api-docs.js
+npm run games    # save the example games as project files in ./games (for play.html)
 npm run build    # copy the static site into ./site for hosting
 npm run vendor   # rebuild vendor/codemirror.js (needs `npm install` first; rarely needed)
 ```

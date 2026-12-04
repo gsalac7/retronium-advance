@@ -36,6 +36,7 @@ export class Input {
   constructor() {
     this.keys = new Set();    // held on the keyboard
     this.virtual = new Set(); // held via on-screen buttons (or tests)
+    this.tapped = new Set();  // pressed since the last tick, even if already let go (so quick taps count)
     this.cur = new Set();     // snapshot for this tick
     this.prev = new Set();    // snapshot for the previous tick
     this.enabled = false;     // only capture keys while a game has focus
@@ -50,6 +51,7 @@ export class Input {
       if (!b || !this.enabled || isEditable(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault(); // stop arrows from scrolling the page
       this.keys.add(b);
+      this.tapped.add(b);
       this.device = 'keys';
     });
     target.addEventListener('keyup', (e) => {
@@ -63,13 +65,14 @@ export class Input {
   release(b) { this.virtual.delete(b); }
 
   reset() {
-    this.keys.clear(); this.virtual.clear(); this.cur.clear(); this.prev.clear();
+    this.keys.clear(); this.virtual.clear(); this.tapped.clear(); this.cur.clear(); this.prev.clear();
   }
 
   /** Called once per game tick, before update(). */
   update() {
     this.prev = this.cur;
-    const now = new Set([...this.keys, ...this.virtual]);
+    const now = new Set([...this.keys, ...this.virtual, ...this.tapped]);
+    this.tapped.clear();
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
     const live = [...pads].filter(Boolean).slice(0, 2);
     this.padName = live[0]?.id || '';

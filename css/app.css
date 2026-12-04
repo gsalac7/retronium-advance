@@ -190,7 +190,10 @@ kbd {
 .tabs button:hover { color: var(--ink); background: var(--panel-2); }
 .tabs button.on { background: var(--panel); border-color: var(--line); color: var(--accent); }
 .tabs .spacer { flex: 1; }
-.editor-host { flex: 1; min-height: 0; background: var(--panel); position: relative; }
+.editor-host { flex: 1; min-height: 0; background: var(--panel); position: relative; overflow-x: auto; overflow-y: hidden; }
+/* The picture, map and music editors need room: in a narrow window they scroll sideways instead of squashing. */
+.editor-host > .ed-art { min-width: 700px; }
+.editor-host > .ed-map, .editor-host > .ed-music, .editor-host > .ed-sfx { min-width: 560px; }
 .editor-host > * { position: absolute; inset: 0; }
 
 /* ---------- the console (right side) ---------- */
@@ -276,4 +279,8 @@ kbd {
 
 @media (max-width: 1180px) {
   .layout { grid-template-columns: 180px minmax(0, 1fr) 388px; }
+}
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: 150px minmax(0, 1fr) 300px; }
+  .device { margin: 8px 8px 6px; padding: 8px; }
 }

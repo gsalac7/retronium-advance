@@ -1,0 +1,89 @@
+/* =====================================================================
+   map.css: the MAPS tab
+   ---------------------------------------------------------------------
+   Top bar, then three parts side by side: a narrow strip of tools, the
+   map (which takes all the room that is left) and a side column with
+   layers, stamp options and the tile sheet. The side column scrolls
+   when the window is short. Everything is scoped under .ed-map.
+   ===================================================================== */
+
+.ed-map { display: flex; flex-direction: column; min-width: 0; min-height: 0; font-size: 13px; }
+
+/* ---------- top bar ---------- */
+.ed-map .bar { flex: none; display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.ed-map .bar .grow { flex: 1 1 0; }
+.ed-map .map-sel { max-width: 150px; }
+.ed-map .bar .seg button { padding: 2px 8px; font-size: 12px; }
+
+/* the map settings panel drops down under the top bar */
+.ed-map .settings { position: absolute; top: 40px; left: 8px; z-index: 20; width: 290px; padding: 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
+.ed-map .settings .field input[type='text'] { width: 200px; }
+.ed-map .settings .field input[type='number'] { width: 58px; }
+.ed-map .settings hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 2px 0; }
+
+/* ---------- the three parts ---------- */
+.ed-map .main { flex: 1; min-height: 0; display: flex; }
+
+.ed-map .tools { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 8px 5px; border-right: 1px solid var(--line); overflow-y: auto; }
+.ed-map .tools .tool { flex: none; }
+.ed-map .tools .gap { flex: 1 0 10px; }
+
+/* the map: a canvas with an invisible scrolling box over it */
+.ed-map .view { flex: 1; min-width: 120px; min-height: 0; position: relative; margin: 8px; overflow: hidden; background: #211c25; }
+.ed-map .view canvas { position: absolute; left: 0; top: 0; display: block; }
+.ed-map .scroller { position: absolute; inset: 0; overflow: auto; outline: none; cursor: crosshair; touch-action: none; }
+.ed-map .spacer { pointer-events: none; }
+.ed-map .view[data-tool='pan'] .scroller { cursor: grab; }
+.ed-map .view[data-tool='panning'] .scroller { cursor: grabbing; }
+.ed-map .view[data-tool='select'] .scroller { cursor: cell; }
+.ed-map .selbar { flex: none; display: flex; gap: 4px; }
+.ed-map .selbar .btn { padding: 1px 8px; }
+
+/* ---------- side column ---------- */
+.ed-map .side { flex: none; width: clamp(236px, 36%, 300px); display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 8px 0; overflow-y: auto; }
+.ed-map .side .card { flex: none; padding-bottom: 8px; }
+.ed-map .side .pad { padding: 4px 10px 0; }
+.ed-map .side .hint { font-size: 12px; line-height: 1.4; }
+.ed-map .side code, .ed-map .status code { font: 11.5px var(--mono); background: var(--panel-2); border-radius: 4px; padding: 0 4px; }
+
+.ed-map .layers { display: flex; flex-direction: column; }
+.ed-map .layer { display: flex; align-items: center; border-left: 3px solid transparent; }
+.ed-map .layer.on { background: var(--accent-soft); border-left-color: var(--accent); }
+.ed-map .layer button { border: 0; background: none; cursor: pointer; color: var(--ink); }
+.ed-map .layer .eye { width: 30px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; }
+.ed-map .layer .eye:hover { background: var(--panel-3); }
+.ed-map .layer .eye svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ed-map .layer .name { flex: 1; text-align: left; padding: 4px 6px; }
+.ed-map .layer.on .name { font-weight: 600; }
+.ed-map .layer.off .eye, .ed-map .layer.off .name { color: var(--ink-faint); }
+
+.ed-map .stamp-row { display: flex; gap: 10px; align-items: center; padding: 2px 10px 0; }
+.ed-map .stamp-row .col { gap: 5px; min-width: 0; }
+.ed-map .stamp-row .row { gap: 5px; }
+.ed-map .stamp-box { flex: none; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
+.ed-map .stamp-row .btn { padding: 2px 7px; }
+
+/* the tile sheet takes whatever height is left, but never less than a few rows */
+.ed-map .side .tiles { flex: 1 0 auto; display: flex; flex-direction: column; min-height: 220px; }
+.ed-map h3.split { display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px; }
+.ed-map h3.split .btn { text-transform: none; letter-spacing: 0; font-weight: 400; padding: 1px 7px; font-size: 11px; }
+.ed-map .tiles .seg { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.ed-map .tiles .seg button { padding: 1px 7px; font-size: 11px; }
+.ed-map .sheet-scroll { flex: 1 1 160px; height: 160px; min-height: 160px; overflow: auto; margin: 0 8px; }
+.ed-map .sheet {
+  position: relative; cursor: crosshair; touch-action: none; --t: 16px;
+  background: repeating-conic-gradient(var(--canvas) 0% 25%, var(--canvas-2) 0% 50%) 0 0 / calc(var(--t) * 2) calc(var(--t) * 2);
+}
+.ed-map .sheet canvas { width: 100%; height: 100%; display: block; }
+.ed-map .sheet .pick { position: absolute; box-sizing: border-box; border: 2px solid #fff8ea; outline: 1px solid #000; pointer-events: none; }
+/* tile 0 means "empty": mark it with a small cross so nobody draws in it by mistake */
+.ed-map .sheet .none {
+  position: absolute; left: 0; top: 0; width: var(--t); height: var(--t); pointer-events: none;
+  background: linear-gradient(to top right, transparent 44%, #c8553d 44% 56%, transparent 56%);
+}
+
+/* ---------- status line ---------- */
+.ed-map .status { flex: none; display: flex; gap: 12px; align-items: center; padding: 3px 10px; min-height: 30px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.ed-map .status .grow { flex: 1 1 0; }
+.ed-map .status .pos { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+.ed-map .status .about { flex: none; }

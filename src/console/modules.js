@@ -16,7 +16,7 @@
 //  loader (that would need a web server for every game). Instead each
 //  file is rewritten a little and run as a function:
 //
-//    import { a, b as c } from './x.js'   ->  const { a, b: c } = __require('./x.js')
+//    import { a, b as c } from './x.js'   ->  let { a, b: c } = __require('./x.js')
 //    export function f() {}               ->  function f() {}   (+ remembered as an export)
 //    export const n = 1                   ->  const n = 1       (+ remembered as an export)
 //
@@ -70,7 +70,13 @@ export function transform(source, file = 'main.js') {
     const def = rest.replace(/,/g, '').trim();
     if (def) parts.push(`{ default: ${def} }`);
     if (!parts.length) return pad(all, `${ind}${r};`);
-    return pad(all, ind + parts.map((p, i) => `const ${p} = ${i ? `__require(${JSON.stringify(resolvePath(file, spec))}, ${JSON.stringify(file)})` : r};`).join(' '));
+    // Each import is also filled in a second time once every file has finished loading (__late).
+    // That is what lets two files import each other: whichever ran first saw the other
+    // half-finished, and gets the real values on the second pass.
+    const again = `__require(${JSON.stringify(resolvePath(file, spec))}, ${JSON.stringify(file)})`;
+    return pad(all, ind + parts.map((p, i) => (p.startsWith('{')
+      ? `let ${p} = ${i ? again : r}; __late(() => { (${p} = ${again}); });`
+      : `const ${p} = ${i ? again : r};`)).join(' '));
   });
   // import './x.js'   (just run it)
   code = code.replace(/^([ \t]*)import\s*(['"])([^'"]+)\2[ \t]*;?/gm, (all, ind, _q, spec) => `${ind}${req(spec)};`);
@@ -124,6 +130,7 @@ export function compileProject(files, api) {
   const cache = new Map();
   const apiNames = Object.keys(api);
   const running = [];
+  const late = [];        // import lines to fill in again once everything has loaded
 
   function require(path, from) {
     if (cache.has(path)) return cache.get(path).exports;
@@ -155,7 +162,7 @@ export function compileProject(files, api) {
     let fn;
     try {
       // eslint-disable-next-line no-new-func
-      fn = new Function('__api', '__require', '__exports', body);
+      fn = new Function('__api', '__require', '__exports', '__late', body);
     } catch (e) {
       e.file = file.name;
       e.line = syntaxErrorLine(file.code);
@@ -164,7 +171,7 @@ export function compileProject(files, api) {
     }
     running.push(file.name);
     try {
-      mod.entry = fn(api, require, mod.exports);
+      mod.entry = fn(api, require, mod.exports, (f) => late.push(f));
     } finally {
       running.pop();
     }
@@ -179,6 +186,7 @@ export function compileProject(files, api) {
         throw err;
       }
       require(entry, null);
+      for (const f of late) f();
       const e = cache.get(entry).entry || {};
       return { init: e.init || null, update: e.update || null, draw: e.draw || null };
     },

@@ -59,6 +59,9 @@ Three things differ from JavaScript in a web page, because the console loads fil
 2. `export const a = 1, b = 2;` exports only `a`. Give each export its own line.
 3. `import` and `export` lines must start at the beginning of a line (they almost always do).
 
+Two files may import each other (a world scene that starts a battle, a battle that returns to the world),
+as long as they only *use* each other inside functions, not while the file is first loading.
+
 Every console function (`spr`, `btn`, `music`…) is available in every file without importing anything.
 
 ### `main.js` and the game loop

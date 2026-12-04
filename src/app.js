@@ -9,7 +9,7 @@
 // =====================================================================
 
 import { Gfx } from './console/gfx.js';
-import { Input, KEYMAP } from './console/input.js';
+import { Input, KEYMAP, isEditable } from './console/input.js';
 import { Sound } from './console/sound.js';
 import { Runtime } from './console/runtime.js';
 import { MAP_COUNT, FILE_COUNT, newMap, SONG_COUNT, SFX_COUNT, INSTRUMENT_COUNT, newInstrument } from './console/specs.js';
@@ -323,11 +323,11 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && document.activeElement === canvas && runtime.running && !document.fullscreenElement) { stop(); return; }
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); return; }
   // undo / redo for the art, map and sound editors (the code editor has its own)
-  if (mod && e.key.toLowerCase() === 'z' && activeTab !== 'code' && !e.target.closest('input, textarea, select, .cm-editor')) {
+  if (mod && e.key.toLowerCase() === 'z' && activeTab !== 'code' && !isEditable(e.target) && !e.target.closest('.cm-editor')) {
     e.preventDefault();
     if (e.shiftKey) editors[activeTab].redo(); else editors[activeTab].undo();
   }
-  if (mod && e.key.toLowerCase() === 'y' && activeTab !== 'code' && !e.target.closest('input, textarea, select, .cm-editor')) {
+  if (mod && e.key.toLowerCase() === 'y' && activeTab !== 'code' && !isEditable(e.target) && !e.target.closest('.cm-editor')) {
     e.preventDefault();
     editors[activeTab].redo();
   }

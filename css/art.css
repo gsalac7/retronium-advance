@@ -1,0 +1,106 @@
+/* =====================================================================
+   art.css: layout of the ART tab (everything is scoped under .ed-art)
+   ---------------------------------------------------------------------
+   Three columns that each scroll on their own, so the editor still
+   works when the middle of the app is only ~700px wide:
+     left   tools, colours, palettes        (fixed width)
+     middle the drawing                     (takes what is left)
+     right  the tile sheet + small pages    (fixed width: the sheet is 256px)
+   Colours and shared pieces (.btn .tool .seg .well ...) come from app.css.
+   ===================================================================== */
+
+.ed-art { display: grid; grid-template-columns: 172px minmax(0, 1fr) 292px; min-height: 0; overflow: hidden; }
+.ed-art .section-title { padding: 6px 0 0; display: block; }
+
+/* ---------- left: tools and colours ---------- */
+.ed-art .art-left { padding: 6px 10px 16px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.ed-art .art-left > * { flex: none; }
+.ed-art .art-toolgrid { display: grid; grid-template-columns: repeat(4, 34px); gap: 4px; }
+.ed-art .tool:disabled { cursor: default; }
+
+.ed-art .art-slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.ed-art .art-slot {
+  height: 22px; padding: 0; border-radius: 4px; cursor: pointer; background: var(--c, #000);
+  border: 1px solid rgba(40, 25, 10, 0.35);
+}
+/* slot 0 is see-through in tiles: show its colour in one corner of a checker */
+.ed-art .art-slot.clear {
+  background:
+    linear-gradient(135deg, var(--c, #000) 0 50%, transparent 50%),
+    repeating-conic-gradient(var(--canvas) 0 25%, #57505c 0 50%) 0 0 / 8px 8px;
+}
+.ed-art .art-slot.on { outline: 2px solid var(--accent); outline-offset: 1px; position: relative; z-index: 1; }
+
+.ed-art .art-slider { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); }
+.ed-art .art-slider input { flex: 1; min-width: 0; margin: 0; }
+.ed-art .art-rgb { width: 10px; font-weight: 700; }
+.ed-art .art-num { font: 12px var(--mono); color: var(--ink-soft); min-width: 22px; text-align: right; }
+.ed-art .art-hexrow { flex-wrap: nowrap; gap: 6px; }
+.ed-art .art-hexrow input.text { flex: 1; width: 0; font: 12.5px var(--mono); }
+.ed-art .art-picker { width: 36px; height: 26px; padding: 0; border: 1px solid var(--line-strong); border-radius: 5px; background: none; cursor: pointer; flex: none; }
+
+.ed-art .art-pals { display: flex; flex-direction: column; gap: 1px; }
+.ed-art .art-pal {
+  display: flex; align-items: center; gap: 5px; padding: 1px 2px; border: 1px solid transparent; border-radius: 4px;
+  background: none; cursor: pointer;
+}
+.ed-art .art-pal .num { font: 10px var(--mono); color: var(--ink-faint); width: 13px; text-align: right; }
+.ed-art .art-pal .strip { flex: 1; height: 10px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(40, 25, 10, 0.25); }
+.ed-art .art-pal:hover { background: var(--panel-2); }
+.ed-art .art-pal.on { border-color: var(--accent); background: var(--accent-soft); }
+.ed-art .art-pal.on .num { color: var(--accent); font-weight: 700; }
+.ed-art .art-left select.text { width: 100%; font-size: 12.5px; }
+
+/* ---------- middle: the drawing ---------- */
+.ed-art .art-middle { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-width: 0; min-height: 0; }
+.ed-art .art-top { gap: 5px; flex: none; }
+.ed-art .art-blocktitle { font-family: var(--serif); font-size: 15px; white-space: nowrap; }
+.ed-art .art-stage { flex: 1; min-height: 120px; overflow: auto; display: flex; padding: 8px; }
+/* margin:auto centres the canvas but, unlike align-items, still lets you scroll to its edges when zoomed in */
+.ed-art .art-canvas { margin: auto; flex: none; display: block; touch-action: none; outline: none; box-shadow: 0 0 0 1px #15111a; }
+.ed-art .art-foot { flex: none; flex-wrap: nowrap; min-height: 22px; }
+.ed-art .art-foot .hint { flex: none; }
+.ed-art .art-foot .hint.grow { flex: 1 1 auto; }
+.ed-art .art-code {
+  font: 12.5px var(--mono); background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 2px 7px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; user-select: all;
+}
+.ed-art .art-note {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px;
+  background: var(--accent-soft); border-radius: 6px; padding: 5px 8px;
+}
+
+/* ---------- right: the sheet and the small pages ---------- */
+.ed-art .art-right { padding: 6px 10px 16px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.ed-art .art-right > * { flex: none; }
+.ed-art .art-sheetbar { flex-wrap: nowrap; gap: 5px; }
+.ed-art .art-sheetbar .seg button { padding: 1px 7px; font-size: 12px; }
+.ed-art .art-sheetwell { width: 100%; max-height: 258px; aspect-ratio: 1; overflow: auto; line-height: 0; }
+.ed-art .art-sheet { display: block; cursor: pointer; touch-action: none; }
+.ed-art .art-pages { display: flex; margin-top: 2px; }
+.ed-art .art-pages button { flex: 1; padding: 4px 4px; font-size: 13px; }
+.ed-art .art-page { display: flex; flex-direction: column; gap: 7px; align-items: flex-start; }
+.ed-art .art-page > .btn { align-self: stretch; white-space: normal; }
+.ed-art .art-page > .btn.small { align-self: flex-start; }
+.ed-art .art-page .field input[type='text'] { width: 170px; }
+.ed-art .art-flags { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; align-self: stretch; }
+.ed-art .art-flags .field { color: var(--ink); cursor: pointer; }
+.ed-art .art-modes { gap: 3px; }
+.ed-art .art-modes .field { color: var(--ink); cursor: pointer; align-items: flex-start; }
+
+.ed-art .art-animlist { align-self: stretch; max-height: 112px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.ed-art .art-animlist .item { padding: 3px 6px; font-size: 13px; }
+.ed-art .art-thumb { width: 20px; height: 20px; flex: none; background: var(--canvas); border-radius: 3px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ed-art .art-thumb canvas { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; }
+.ed-art .art-frames { display: flex; flex-wrap: wrap; gap: 4px; align-self: stretch; }
+.ed-art .art-frame {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 3px 1px; cursor: pointer;
+  background: var(--canvas); border: 2px solid transparent; border-radius: 5px; color: #c9bcae; font: 10px var(--mono);
+}
+.ed-art .art-frame canvas { width: 32px; height: 32px; object-fit: contain; }
+.ed-art .art-frame.on { border-color: var(--accent); color: #fff8ea; }
+.ed-art .art-preview {
+  align-self: stretch; display: flex; padding: 10px; overflow: auto; max-height: 280px;
+  background: repeating-conic-gradient(#2b2530 0 25%, #352e3b 0 50%) 0 0 / 16px 16px;
+}
+.ed-art .art-preview canvas { margin: auto; flex: none; }

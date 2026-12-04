@@ -74,7 +74,7 @@ Press **Run**. Move the dot with the arrow keys; Z beeps.
 
 1. Open the **Art** tab. Tile 0 means "empty" on maps, so start at tile 1: click it on the sheet.
    To make a 16 × 16 character, drag across a 2 × 2 block of tiles.
-2. Pick a colour from the palette and draw. The line under the sheet shows the code for what you selected,
+2. Pick a colour from the palette and draw. The **In code:** line under your drawing shows the code for what you selected,
    something like `spr(1, x, y, { w: 2, h: 2 })`.
 3. Back in **Code**, swap the circle for your sprite:
 
@@ -87,7 +87,7 @@ function draw() {
 
 ### Build a room
 
-1. Draw a floor tile and a wall tile in **Art**. Select the wall tile and tick **flag 0 (solid)**.
+1. Draw a floor tile and a wall tile in **Art**. Select the wall tile and on the **Tiles** page tick the flag **0 · solid (walls)**.
 2. Open **Maps**. Pick a tile on the right and paint on the map. Layer 0 is the bottom layer.
 3. Draw the map and let the walls stop you:
 
@@ -115,7 +115,7 @@ function draw() {
 
 ### Add sound
 
-- In **Sound effects**, pick a slot, press a preset such as *coin*, and name it `coin`. Then `sfx("coin")` plays it.
+- In **Sound effects**, pick a slot, press a preset such as **Coin** (it names the slot `coin` for you). Then `sfx("coin")` plays it.
 - In **Music**, place a few notes in the piano roll, name the song `theme`, and call `music("theme")` in `init()`.
 
 ### Split the code into files

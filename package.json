@@ -9,7 +9,8 @@
     "test": "node --no-warnings tests/core.test.js && node --no-warnings tests/export.test.js && node --no-warnings tests/examples.test.js",
     "docs": "node tools/make-api-docs.mjs",
     "build": "node tools/build-site.mjs",
-    "vendor": "esbuild tools/codemirror-entry.js --bundle --format=esm --minify --outfile=vendor/codemirror.js"
+    "vendor": "esbuild tools/codemirror-entry.js --bundle --format=esm --minify --outfile=vendor/codemirror.js",
+    "games": "node tools/make-games.mjs"
   },
   "devDependencies": {
     "@codemirror/lang-javascript": "^6.2.5",

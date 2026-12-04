@@ -103,7 +103,7 @@ export class Sound {
   _buffer(inst) {
     const key = inst.type === 'pulse' ? `p${inst.duty}`
       : inst.type === 'wave' ? `w${inst.wave.join(',')}`
-        : inst.type === 'noise' ? 'n' : `s${inst.sample?.length}:${inst.sampleNote}`;
+        : inst.type === 'noise' ? 'n' : `s${inst.sample?.length}:${inst.sampleNote}:${inst.sampleLoop ? 1 : 0}`;
     const hit = this.buffers.get(inst);
     if (hit && hit.key === key && hit.sample === inst.sample) return hit;
     const ctx = this.ctx, rate = ctx.sampleRate;
@@ -305,7 +305,7 @@ export class Sound {
       v.src.playbackRate.setValueAtTime(base * 2 ** (fx.pitch[i] / 12), t);
       v.rel.gain.setValueAtTime(fx.vol[i] / 15 * (inst.vol ?? 12) / 15, t);
     }
-    v.fadeLevel = fx.vol[fx.len - 1] / 15;
+    v.fadeLevel = fx.vol[fx.len - 1] / 15 * (inst.vol ?? 12) / 15;
     this.noteOff(ch, t0 + total);
   }
 

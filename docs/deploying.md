@@ -24,12 +24,13 @@ your-site/
   play.html
   src/            (the console's code)
   games/
-    lantern-road.rna.json
+    lantern.rna.json
     skyline.rna.json
 ```
 
-Then link to `play.html?cart=games/lantern-road.rna.json`. Save each project with
+Then link to `play.html?cart=games/lantern.rna.json`. Save each project with
 **Project → Save a project file** and drop it in `games/`. Updating a game is just replacing its file.
+The four example games are already there (`npm run games` rewrites them), so `play.html?cart=games/hello.rna.json` works out of the box.
 
 ## 3. The whole workshop
 

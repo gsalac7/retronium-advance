@@ -1,0 +1,152 @@
+/* =====================================================================
+   music.css: the MUSIC tab (.ed-music) and SOUND EFFECTS tab (.ed-sfx)
+   ---------------------------------------------------------------------
+   Both are built from the shared pieces in app.css. This file only
+   lays them out: the song row, the pattern's lanes and piano roll,
+   the instrument page, and the sound effect graphs. Panels scroll
+   on their own so nothing spills out of the middle column.
+   ===================================================================== */
+
+/* ---------- pieces both tabs use ---------- */
+
+.ed-music, .ed-sfx { outline: none; font-size: 13px; }
+.ed-music select, .ed-sfx select, .ed-music input[type='text'], .ed-music input[type='number'], .ed-sfx input[type='text'] {
+  background: #fffdf8; border: 1px solid var(--line-strong); border-radius: 5px; padding: 3px 7px; color: var(--ink); min-width: 0;
+}
+.ed-music canvas, .ed-sfx canvas { display: block; image-rendering: auto; touch-action: none; }
+.ed-music .pad, .ed-sfx .pad { padding: 4px 10px 10px; }
+.ed-music .seg.small button { padding: 2px 8px; font-size: 12px; }
+.mu-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+.mu-dot.big { width: 16px; height: 16px; }
+.mu-sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 2px; }
+.mu-code { font: 12px var(--mono); color: var(--syn-function); background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 2px 7px; white-space: nowrap; user-select: all; }
+.ed-music .list .item, .ed-sfx .list .item { width: 100%; font-size: 13px; padding: 3px 8px; }
+.ed-music .list .item .name, .ed-sfx .list .item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-music .list .item.empty .name, .ed-sfx .list .item.empty .name { color: var(--ink-faint); font-style: italic; }
+
+.mk-slider { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); }
+.mk-slider .mk-label { width: 56px; flex: none; }
+.mk-slider input[type='range'] { flex: 1; min-width: 80px; max-width: 180px; }
+.mk-val { font: 12px var(--mono); color: var(--ink); min-width: 52px; }
+
+/* the little piano */
+.mk-piano { position: relative; height: 74px; user-select: none; touch-action: none; border: 1px solid var(--line-strong); border-radius: 0 0 6px 6px; overflow: hidden; background: #fffdf8; }
+.mk-key { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--line-strong); background: #fffdf8; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 3px; gap: 1px; }
+.mk-key.black { bottom: 40%; background: var(--ink); z-index: 1; border: 0; border-radius: 0 0 3px 3px; }
+.mk-key.down { background: var(--accent-soft); }
+.mk-key.black.down { background: var(--accent); }
+.mk-name { font-size: 9px; color: var(--ink-faint); }
+.mk-letter { font: 10px var(--mono); color: var(--ink-soft); }
+.mk-key.black .mk-letter { color: #cbbfae; }
+
+/* ---------- music: frame ---------- */
+
+.ed-music { display: flex; flex-direction: column; min-height: 0; }
+.mu-top { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); flex: none; }
+.mu-top .seg button { padding: 4px 16px; font-weight: 600; }
+.mu-page { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+
+.mu-songbar { padding: 6px 10px 4px; flex: none; }
+.mu-songbar input[type='text'] { width: 140px; }
+.mu-songbar input[type='number'] { width: 62px; }
+
+.mu-order { display: flex; gap: 8px; padding: 2px 10px 8px; border-bottom: 1px solid var(--line); flex: none; align-items: stretch; }
+.mu-orderplay { justify-content: center; }
+.mu-ordermain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.mu-blocks { display: flex; gap: 4px; overflow-x: auto; padding: 2px 1px 4px; min-height: 44px; }
+.mu-block {
+  flex: none; width: 38px; height: 36px; border-radius: 6px; cursor: pointer; padding: 0; position: relative;
+  background: var(--panel-2); border: 1px solid var(--line-strong); color: var(--ink);
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3px;
+}
+.mu-block b { font: 600 15px var(--serif); }
+.mu-block .mu-blocknum { position: absolute; top: 1px; left: 4px; font-size: 9px; color: var(--ink-faint); }
+.mu-block.blank { background: var(--panel); border-style: dashed; }
+.mu-block:hover { background: var(--panel-3); }
+.mu-block.on { background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mu-block.playing { background: var(--gold); border-color: #a87a1c; color: #fff; }
+.mu-block.playing .mu-blocknum { color: #fff3d6; }
+.mu-ordertools { gap: 5px; flex-wrap: wrap; }
+
+.mu-patbar { padding: 6px 10px; gap: 6px; flex: none; }
+
+/* ---------- music: lanes + piano roll ---------- */
+
+.mu-work { flex: 1; min-height: 300px; display: flex; gap: 8px; padding: 0 10px 8px; }
+.mu-pattern { flex: 1; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; background: var(--panel); }
+.mu-strip { display: flex; flex: none; border-bottom: 1px solid var(--line); }
+.mu-gut { width: 60px; flex: none; font-size: 10px; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; }
+.mu-rel { position: relative; }
+.mu-laneheads { width: 60px; flex: none; }
+.mu-lanehead { height: 15px; display: flex; align-items: stretch; gap: 1px; padding-right: 2px; }
+.mu-lanehead button { border: 0; background: none; cursor: pointer; padding: 0; font-size: 9px; line-height: 15px; color: var(--ink-soft); border-radius: 3px; }
+.mu-lanehead .mu-lanenum { flex: 1; text-align: left; padding-left: 8px; font-weight: 700; font-size: 10px; }
+.mu-lanehead.on { background: var(--accent-soft); }
+.mu-lanehead.on .mu-lanenum { color: var(--accent); }
+.mu-ms { width: 16px; }
+.mu-ms:hover { background: var(--panel-3); }
+.mu-ms.on { background: var(--accent); color: var(--accent-ink); }
+.mu-ms.on:nth-child(3) { background: var(--gold); }
+
+.mu-roll { flex: 1; min-height: 120px; overflow-y: auto; overflow-x: hidden; background: #fffdf8; border-bottom: 1px solid var(--line); }
+.mu-rollinner { position: relative; }
+.mu-rollcv { cursor: crosshair; }
+.mu-playhead { position: absolute; top: 0; bottom: 0; background: rgba(212, 154, 42, 0.3); border-left: 2px solid var(--gold); pointer-events: none; }
+
+.mu-inspect { padding: 5px 8px; min-height: 34px; gap: 8px; flex: none; }
+.mu-inspect .hint { flex: 1 1 200px; font-size: 12px; }
+.mu-inspect b + .hint { flex: none; }
+.mu-notename { font: 600 15px var(--serif); color: var(--accent); min-width: 30px; }
+.mu-inspect select { max-width: 130px; }
+.mu-inspect input[type='range'] { width: 80px; }
+
+.mu-side { width: 150px; flex: none; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); min-height: 0; padding-bottom: 6px; }
+.mu-side > .btn { margin: 0 6px; }
+.mu-side .scroll { min-height: 60px; }
+
+/* ---------- music: instruments page ---------- */
+
+.mi { flex: 1; min-height: 0; display: flex; }
+.mi-left { width: 190px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); min-height: 0; }
+.mi-listbtns { padding: 6px 8px; gap: 4px; border-top: 1px solid var(--line); }
+.mi-kind { color: var(--ink-faint); font-size: 12px; }
+.mi-right { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.mi-edit { flex: 1; min-height: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.mi-edit > * { flex: none; }
+.mi-name { font: 600 16px var(--serif); width: 220px; }
+.mi-kindrow { gap: 5px; align-items: flex-start; }
+.mi-card h3 { padding-bottom: 6px; }
+.mi-envrow { display: flex; gap: 14px; padding: 0 10px 10px; flex-wrap: wrap; align-items: flex-start; }
+.mi-sliders { flex: 1 1 260px; gap: 5px; max-width: 360px; }
+.mi-env, .mi-wave, .mi-samplecv { border: 1px solid var(--line-strong); border-radius: 5px; }
+.mi-wave { cursor: crosshair; flex: none; }
+.mi-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.mi-drop { border-radius: 6px; max-width: 100%; overflow: hidden; align-self: flex-start; }
+.mi-drop.over { box-shadow: 0 0 0 2px var(--accent); }
+.mi-mem { width: 90px; height: 8px; border-radius: 4px; background: var(--panel-3); overflow: hidden; display: inline-block; }
+.mi-mem span { display: block; height: 100%; background: var(--accent); }
+.mi-empty { padding: 30px 10px; text-align: center; color: var(--ink-soft); }
+.mi-play { flex: none; border-top: 1px solid var(--line); padding: 6px 12px 10px; display: flex; flex-direction: column; gap: 5px; }
+.mi-play .hint { font-size: 11.5px; }
+
+/* ---------- sound effects ---------- */
+
+.ed-sfx { display: flex; min-height: 0; }
+.sx-left { width: 180px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); min-height: 0; }
+.sx-div { border-top: 1px solid var(--line); margin: 4px 8px; }
+.sx-right { flex: 1; min-width: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.sx-right > * { flex: none; }
+.sx-name { font: 600 16px var(--serif); width: 230px; }
+.sx-controls { gap: 14px; }
+.sx-controls .mk-slider input[type='range'] { width: 110px; flex: none; }
+.sx-controls .mk-val { min-width: 0; }
+.sx-graphs { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sx-graphs canvas { cursor: crosshair; border: 1px solid var(--line-strong); border-radius: 5px; }
+.sx-readout { font-family: var(--mono); font-size: 11.5px; }
+.sx-card h3 { padding-bottom: 6px; }
+.sx-card .row { gap: 5px; }
+.mu-newnote { flex-wrap: nowrap; gap: 8px; }
+.mu-orderplay .btn { min-width: 104px; }
+.mu-patbar > .btn:first-of-type { min-width: 122px; }
+.mi-card .row.pad { flex-wrap: nowrap; }
+.mi-card .row.pad > .col { flex: 1 1 130px; min-width: 130px; }
