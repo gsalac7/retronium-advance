@@ -9,16 +9,33 @@
 //    move(obj, dx, dy)   move something, stopping right at walls
 //
 //  "Things" are objects with x and y (their top-left corner) and,
-//  if they aren't 8×8, w and h. A wall is any map tile (on the GROUND
-//  layer) whose sprite has flag 0 switched on in the SPRITES tab.
+//  if they aren't 8×8, w and h. A wall is any tile of the current map,
+//  on any layer, that has flag 0 switched on in the ART tab.
+//  collidelayers(1, 2) limits the check to just those layers (so a
+//  far-away parallax background never blocks the player).
 // =====================================================================
 
 export function collisionApi(gfx) {
   const size = (o) => [o.w ?? 8, o.h ?? 8];
 
-  /** Is the GROUND tile under pixel (x, y) solid? (its sprite has flag 0) */
+  /** Is there a solid tile (flag 0) under pixel (x, y) on any collision layer? */
   function solid(x, y) {
-    return gfx.fget(gfx.mget(Math.floor(x / 8), Math.floor(y / 8)), 0);
+    const tx = Math.floor(x / 8), ty = Math.floor(y / 8);
+    for (const l of gfx.collideLayers) if (gfx.fget(gfx.mget(tx, ty, l), 0)) return true;
+    return false;
+  }
+
+  /** Does any collision layer have a tile with this flag at pixel (x, y)? For ladders, water, doors... */
+  function flagat(x, y, bit) {
+    const tx = Math.floor(x / 8), ty = Math.floor(y / 8);
+    for (const l of gfx.collideLayers) if (gfx.fget(gfx.mget(tx, ty, l), bit)) return true;
+    return false;
+  }
+
+  /** Choose which map layers count for solid() and move(). collidelayers() means all four. */
+  function collidelayers(...layers) {
+    const list = layers.flat().map((l) => l | 0).filter((l) => l >= 0 && l < 4);
+    gfx.collideLayers = list.length ? list : [0, 1, 2, 3];
   }
 
   // Would a w×h box with its corner at (x, y) touch a solid tile?
@@ -67,5 +84,5 @@ export function collisionApi(gfx) {
     return hit;
   }
 
-  return { solid, overlap, move };
+  return { solid, flagat, collidelayers, overlap, move };
 }

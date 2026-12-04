@@ -1,17 +1,18 @@
 // =====================================================================
-//  font.js: a tiny 3x5 pixel font
+//  font.js: the two built-in pixel fonts
 // ---------------------------------------------------------------------
 //  Old consoles had no fonts. Text was drawn from little bitmaps just
-//  like sprites. Each glyph below is 5 rows of 3 pixels (1 = ink).
-//  Lowercase letters are drawn with the uppercase glyphs.
+//  like sprites. Advance has two:
+//
+//    "small"  3x5 pixels, capitals only. Fits 60 letters across the
+//             screen: good for scores and debug text.
+//    "big"    5x7 pixels with lowercase, each letter only as wide as it
+//             needs to be. Easier to read: good for dialogue and menus.
+//
+//  A glyph is { w, h, bits }: bits is w*h numbers, 1 = ink.
 // =====================================================================
 
-export const GLYPH_W = 3;
-export const GLYPH_H = 5;
-export const CHAR_ADVANCE = 4; // glyph width + 1 pixel of spacing
-export const LINE_HEIGHT = 6;
-
-const SOURCE = {
+const SMALL = {
   ' ': '000 000 000 000 000',
   '!': '010 010 010 000 010',
   '"': '101 101 000 000 000',
@@ -84,13 +85,45 @@ const SOURCE = {
   '~': '000 001 111 100 000',
 };
 
-// Convert the readable strings above into arrays of 0/1, once, at startup.
-const GLYPHS = new Map();
-for (const [ch, bits] of Object.entries(SOURCE)) {
-  GLYPHS.set(ch, Uint8Array.from(bits.replace(/ /g, ''), (b) => (b === '1' ? 1 : 0)));
+// The big font, packed: 95 characters (space to ~), 5 columns each, one
+// byte per column with the lowest bit at the top. (The classic layout
+// used by tiny LCD screens.)
+const BIG = '000000000000005F00000007000700147F147F14242A7F2A12231308646236495620500008070300001C2241000041221C002A1C7F1C2A08083E080800807030000808080808000060600020100804023E5149453E00427F400072494949462141494D331814127F1027454545393C4A49493141211109073649494936464949291E0000140000004034000000081422411414141414004122140802015909063E415D594E7C1211127C7F494949363E414141227F4141413E7F494949417F090909013E414151737F0808087F00417F41002040413F017F081422417F404040407F021C027F7F0408107F3E4141413E7F090909063E4151215E7F09192946264949493203017F01033F4040403F1F2040201F3F4038403F631408146303047804036159494D43007F4141410204081020004141417F04020102044040404040000307080020545478407F284444383844444428384444287F385454541800087E090218A4A4A47C7F0804047800447D40002040403D007F1028440000417F40007C047804787C080404783844444438FC1824241818242418FC7C08040408485454542404043F44243C4040207C1C2040201C3C4030403C44281028444C9090907C4464544C440008364100000077000000413608000201020402';
+
+const smallGlyphs = new Map();
+for (const [ch, bits] of Object.entries(SMALL)) {
+  smallGlyphs.set(ch, { w: 3, h: 5, bits: Uint8Array.from(bits.replace(/ /g, ''), (b) => (b === '1' ? 1 : 0)) });
 }
 
-/** Returns the 15 pixels (row by row) for a character; unknown characters become '?'. */
-export function glyph(ch) {
-  return GLYPHS.get(ch) || GLYPHS.get(ch.toUpperCase()) || GLYPHS.get('?');
+const bigGlyphs = new Map();
+for (let i = 0; i < 95; i++) {
+  const cols = [];
+  for (let c = 0; c < 5; c++) cols.push(parseInt(BIG.substr((i * 5 + c) * 2, 2), 16));
+  // trim empty columns so "i" and "l" are narrow; a space is 3 wide
+  let a = 0, b = 4;
+  while (a < 4 && cols[a] === 0) a++;
+  while (b > a && cols[b] === 0) b--;
+  const used = i === 0 ? [0, 0, 0] : cols.slice(a, b + 1);
+  const w = used.length, bits = new Uint8Array(w * 8);
+  for (let x = 0; x < w; x++) for (let y = 0; y < 8; y++) bits[y * w + x] = (used[x] >> y) & 1;
+  bigGlyphs.set(String.fromCharCode(32 + i), { w, h: 8, bits });
+}
+
+export const FONTS = {
+  small: { glyphs: smallGlyphs, lineHeight: 7, upper: true },
+  big: { glyphs: bigGlyphs, lineHeight: 10, upper: false },
+};
+
+/** The glyph for a character in a font; unknown characters become "?". */
+export function glyph(ch, font = 'small') {
+  const f = FONTS[font] || FONTS.small;
+  return f.glyphs.get(ch) || (f.upper && f.glyphs.get(ch.toUpperCase())) || f.glyphs.get('?');
+}
+
+// print("{A} to jump") shows the right name for whatever the player is holding.
+const KEY_NAMES = { A: 'Z', B: 'X', L: 'A', R: 'S', START: 'ENTER', SELECT: 'SHIFT', DPAD: 'ARROWS' };
+const PAD_NAMES = { A: '(A)', B: '(B)', L: '[L]', R: '[R]', START: 'START', SELECT: 'SELECT', DPAD: 'D-PAD' };
+export function buttonWords(text, pad = false) {
+  if (!text.includes('{')) return text;
+  return text.replace(/\{(A|B|L|R|START|SELECT|DPAD)\}/g, (_, k) => (pad ? PAD_NAMES : KEY_NAMES)[k]);
 }

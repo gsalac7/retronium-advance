@@ -5,7 +5,7 @@
 //  that slides in instead of popping, the screen shaking when you get
 //  hit. Each one is a single line in your cart:
 //
-//    burst(x, y, 12)                  a puff of 10 yellow sparks
+//    burst(x, y, 6)                   a puff of 10 yellow sparks
 //    tween(box, { y: 40 }, 30, "out") slide box.y to 40 over 30 frames
 //    shake(3)                         rattle the screen a little
 //
@@ -58,7 +58,7 @@ export class Juice {
    * color can be one color, or a list: particles fade from the first color to the last as they age.
    * opts: { speed, life (frames), gravity, size, angle (radians), spread (radians) }
    */
-  burst(x, y, color = 12, count = 10, opts = {}) {
+  burst(x, y, color = 6, count = 10, opts = {}) {
     const colors = Array.isArray(color) ? color : [color];
     const { speed = 1.5, life = 30, gravity = 0, size = 1 } = opts;
     const aimed = opts.angle !== undefined;

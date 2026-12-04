@@ -1,60 +1,59 @@
 // =====================================================================
-//  runtime.js: the "CPU": loads a cart and runs the game loop
+//  runtime.js: the "CPU": loads a project and runs the game loop
 // ---------------------------------------------------------------------
-//  1. Copy the cart's data (sprites, map, palettes) into RAM. The game
-//     can change RAM (e.g. mset to remove a coin) without touching the
-//     cart you're editing. Like a ROM cartridge vs the console's memory.
-//  2. Compile the cart's code, handing it the console API (cls, spr, btn...).
+//  1. Copy the project's data (tiles, colours, maps...) into RAM. The
+//     game can change RAM (mset to open a door, setpal for nightfall)
+//     without touching the project you're editing. Like a ROM cartridge
+//     versus the console's memory.
+//  2. Compile the project's code files (see modules.js), handing them
+//     the console API (cls, spr, btn...).
 //  3. Run a FIXED-TIMESTEP loop: update() exactly 60 times per second
 //     no matter how fast the monitor refreshes, then draw() and present.
 //  4. Scenes: scene(title) hands the loop to an object with its own
-//     init/update/draw (a title screen, a level, a game over screen).
+//     init/update/draw (a title screen, a level, a battle).
 //     Your global update/draw (if you have them) still run first.
 // =====================================================================
 
 import { explainError } from '../help/errors.js';
-import { SCREEN_W, SCREEN_H, FPS } from './specs.js';
+import { SCREEN_W, SCREEN_H, FPS, rgb15 } from './specs.js';
 import { Juice } from './juice.js';
 import { collisionApi } from './collide.js';
 import { Dialog } from './dialog.js';
+import { compileProject, errorPlace } from './modules.js';
 
 const STEP_MS = 1000 / FPS;
-
-// Lines our wrapper adds before the cart's code, so error line numbers can be mapped back.
-// (The browser adds 2 lines for the "function anonymous(...) {" header, plus our 3 below.)
-const HEADER_LINES = 5;
-
-const GFX_FUNCS = ['cls', 'camera', 'pset', 'pget', 'line', 'rect', 'rectfill', 'circ', 'circfill',
-  'print', 'textw', 'spr', 'map', 'maptop', 'mget', 'mset', 'fget', 'fset', 'setpal', 'getpal', 'sget'];
-const SOUND_FUNCS = ['sound', 'play', 'quiet', 'wave'];
-const JUICE_FUNCS = ['burst', 'particles', 'tween', 'ease', 'shake'];
 const FADE_FRAMES = 30;   // a scene fade: 15 frames to black, 15 back
-// 4×4 ordered dither: which pixels go dark first, for a retro-looking fade
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
+const GFX_FUNCS = ['cls', 'camera', 'clip', 'pset', 'pget', 'line', 'rect', 'rectfill', 'circ', 'circfill', 'panel',
+  'print', 'textw', 'wrap', 'font', 'spr', 'sprites', 'layer', 'map', 'usemap', 'mapw', 'maph', 'mget', 'mset', 'mcell',
+  'fget', 'fset', 'sget', 'sset', 'setpal', 'getpal', 'copypal', 'resetpal', 'fade'];
+const JUICE_FUNCS = ['burst', 'particles', 'tween', 'ease', 'shake'];
+
+/** Copy a project into console memory. The game works on this copy. */
 export function cartToRam(cart) {
   return {
-    sprites: cart.sprites.slice(),
-    flags: cart.flags.slice(),
-    spritePal: cart.spritePal.slice(),
-    palettes: cart.palettes.slice(),
-    map: cart.map.slice(),
-    mapTop: cart.mapTop ? cart.mapTop.slice() : new Uint8Array(cart.map.length),
-    patterns: cart.patterns ? cart.patterns.slice() : new Uint8Array(0),
-    songs: cart.songs ? cart.songs.map((s) => ({ ...s, order: s.order.slice() })) : [],
-    waveform: cart.waveform ? cart.waveform.slice() : null,
-    sfx: cart.sfx ? cart.sfx.map((f) => ({ ...f, pitch: f.pitch.slice(), vol: f.vol.slice() })) : [],
     name: cart.name || 'untitled',
+    colors: cart.colors.slice(),
+    romColors: cart.colors.slice(),     // what resetpal() goes back to
+    tiles: cart.tiles.slice(),
+    tilePal: cart.tilePal.slice(),
+    flags: cart.flags.slice(),
+    maps: cart.maps.map((m) => ({ name: m.name, w: m.w, h: m.h, layers: m.layers.map((l) => l.slice()) })),
+    anims: cart.anims.map((a) => ({ ...a, frames: a.frames.slice() })),
+    // sound data is only read, never changed by games, so it is shared with the editors
+    instruments: cart.instruments,
+    patterns: cart.patterns,
+    songs: cart.songs,
+    sfx: cart.sfx,
   };
 }
 
 // save() / load() keep data between play sessions. In a browser that's
-// localStorage (one slot per cart name); anywhere else, plain memory.
+// localStorage (one slot per project name); anywhere else, plain memory.
 const memoryStore = new Map();
 const storage = {
-  get: (k) => (globalThis.localStorage ? globalThis.localStorage.getItem(k) : memoryStore.get(k) ?? null),
-  set: (k, v) => (globalThis.localStorage ? globalThis.localStorage.setItem(k, v) : memoryStore.set(k, v)),
-  remove: (k) => (globalThis.localStorage ? globalThis.localStorage.removeItem(k) : memoryStore.delete(k)),
+  get: (k) => { try { return globalThis.localStorage ? globalThis.localStorage.getItem(k) : memoryStore.get(k) ?? null; } catch { return memoryStore.get(k) ?? null; } },
+  set: (k, v) => { try { if (globalThis.localStorage) return globalThis.localStorage.setItem(k, v); } catch { /* storage is full or blocked */ } memoryStore.set(k, v); },
 };
 
 export class Runtime {
@@ -63,46 +62,44 @@ export class Runtime {
     this.running = false;
     this.frame = 0;
     this._tick = this._tick.bind(this);
-    // the debugger
     this.paused = false;
     this.showHitboxes = false;
     this.watches = new Map();  // watch(name, value) from the game
-    this.hitboxes = [];        // hitbox(x, y, w, h) from the game, in screen pixels
+    this.hitboxes = [];
     this.stats = { fps: 0, updateMs: 0, drawMs: 0 };
     this._fpsCount = 0;
     this._fpsTime = 0;
     this.juice = new Juice(gfx);
     this.dialog = new Dialog(gfx, sound);
     this.current = null;       // the scene object, if the game uses scene()
-    this.fade = null;          // a fade between scenes in progress
+    this.sceneFade = null;
   }
 
-  /** Insert the cartridge and power on. Returns false if the cart crashed on start. */
+  /** Insert the cartridge and power on. Returns false if the game crashed on start. */
   boot(cart) {
     this.stop();
     this.ram = cartToRam(cart);
-    this.rom = cartToRam(cart);   // the cart as it was at power-on: live edits are compared with this
-    this.musicNow = -1;
-    this.code = cart.code;
+    this.files = cart.files;
+    this.animByName = new Map(this.ram.anims.map((a) => [a.name, a]));
     this.gfx.ram = this.ram;
-    this.gfx.lastMap = null;
-    this.gfx.camera(0, 0);
-    this.gfx.shakeX = this.gfx.shakeY = 0;
+    this.gfx.reset();
+    this.gfx.sceneFade = 0;
     this.gfx.cls(0);
+    this.sound.setRam?.(this.ram);
     this.juice.reset();
     this.dialog.reset();
     this.current = null;
-    this.fade = null;
+    this.sceneFade = null;
     this.frame = 0;
     this.paused = false;
     this.watches.clear();
     this.hitboxes = [];
     this.input.reset();
-    if (this.ram.waveform) this.sound.wave(this.ram.waveform);
 
     try {
-      this.fns = this._compile(cart.code);
+      this.fns = compileProject(cart.files, this._api()).run('main.js');
     } catch (e) {
+      this.fns = null;
       this._fail(e);
       return false;
     }
@@ -115,105 +112,29 @@ export class Runtime {
     return true;
   }
 
-  // Turn the cart's code into its init/update/draw functions.
-  // __peek and __poke read and write the cart's own variables (used by live editing).
-  _compile(code) {
-    const api = this._api();
-    const names = Object.keys(api);
-    // The cart's code runs inside a block, so it may reuse API names (e.g. `let t`) without errors.
-    const body = '"use strict";\n'
-      + `const { ${names.join(', ')} } = __api;\n`
-      + '{\n'
-      + code
-      + '\n;return { init: typeof init === "function" ? init : null,'
-      + ' update: typeof update === "function" ? update : null,'
-      + ' draw: typeof draw === "function" ? draw : null,'
-      + ' __peek: (__s) => eval(__s), __poke: (__n, __v) => eval(__n + " = __v") };\n}';
-    // eslint-disable-next-line no-new-func
-    return new Function('__api', body)(api);
-  }
-
-  /**
-   * Live editing: swap in new code while the game keeps running.
-   * keep: variables whose current values carry over (everything else starts fresh from the new code).
-   * names: every top-level name, so a scene object that was replaced can be found again.
-   * init() is NOT run again. Returns { ok: true } or { ok: false, error } (the old code keeps running).
-   */
-  hotSwap(code, { keep = [], names = [] } = {}) {
-    if (!this.running || !this.fns) return { ok: false, error: 'not running' };
-    let fns;
-    try {
-      fns = this._compile(code);
-    } catch (e) {
-      return { ok: false, error: `${e?.name || 'Error'}: ${e?.message ?? e}` };
-    }
-    const old = this.fns;
-    const peek = (f, n) => { try { return f.__peek(n); } catch { return undefined; } };
-    for (const n of keep) {
-      const v = peek(old, n);
-      try { fns.__poke(n, v); } catch { /* it isn't a variable any more */ }
-    }
-    // a scene (or the scene being faded to) that is now a new object with the same name
-    for (const n of names) {
-      const before = peek(old, n);
-      if (before === undefined || before === null || typeof before !== 'object') continue;
-      if (this.current === before) this.current = peek(fns, n);
-      if (this.fade?.next === before) this.fade.next = peek(fns, n);
-    }
-    this.fns = fns;
-    this.code = code;
-    return { ok: true };
-  }
-
-  /**
-   * Live editing: copy what changed in the editors (sprites, map, sounds...) into the running game.
-   * Only the cells you actually changed are copied, so a coin the game removed with mset stays gone.
-   */
-  syncAssets(cart) {
-    if (!this.running || !this.rom) return;
-    const fresh = cartToRam(cart);
-    for (const k of ['sprites', 'flags', 'spritePal', 'palettes', 'map', 'mapTop']) {
-      const src = fresh[k], rom = this.rom[k], ram = this.ram[k];
-      if (!src || !rom || !ram || src.length !== rom.length) continue;
-      for (let i = 0; i < src.length; i++) {
-        if (src[i] !== rom[i]) { ram[i] = src[i]; rom[i] = src[i]; }
-      }
-    }
-    this.ram.sfx = fresh.sfx;
-    if (fresh.waveform && !sameNumbers(fresh.waveform, this.rom.waveform)) this.sound.wave(fresh.waveform);
-    this.rom.waveform = fresh.waveform;
-    const musicChanged = !sameNumbers(fresh.patterns, this.rom.patterns) || JSON.stringify(fresh.songs) !== JSON.stringify(this.rom.songs);
-    this.ram.patterns = fresh.patterns;
-    this.ram.songs = fresh.songs;
-    this.rom.patterns = fresh.patterns.slice();
-    this.rom.songs = fresh.songs;
-    // the song that's playing restarts with the new notes
-    if (musicChanged && this.musicNow >= 0 && this.ram.songs[this.musicNow]) this.sound.playMusic?.(this.ram.songs[this.musicNow], this.ram.patterns);
-  }
-
   stop() {
     const was = this.running;
     this.running = false;
     cancelAnimationFrame(this.raf);
-    this.sound.quiet();
+    this.sound.quiet?.();
     this.input.reset();
     if (was) this.onState(false);
   }
 
-  /** Advance exactly one tick (input -> update -> draw). Handy for tests and debugging. */
+  /** Advance exactly one tick (input -> update -> draw). Used by tests and the STEP button. */
   step() {
     this.input.update();
+    this.gfx.pad = this.input.device === 'pad';
     if (!this._update()) return false;
     if (!this._draw()) return false;
     this.gfx.present();
     return true;
   }
 
-  /** Pause or resume the game (the debugger's PAUSE button). */
   setPaused(on) {
     this.paused = !!on;
     if (!on) this.last = performance.now();
-    if (on) this.sound.quiet();
+    this.sound.ctx?.[on ? 'suspend' : 'resume']?.();
   }
 
   _update() {
@@ -233,15 +154,21 @@ export class Runtime {
     const g = this.gfx;
     [g.shakeX, g.shakeY] = this.juice.shakeOffset();
     this.juice.drewParticles = false;
+    g.queue.length = 0;
     const ok = this._call('draw') && this._run(this.current?.draw, this.current);
-    if (ok && !this.juice.drewParticles) this.juice.particles();
+    if (ok) {
+      g.sprites();                                   // any z-sorted sprites not drawn yet
+      if (!this.juice.drewParticles) this.juice.particles();
+    }
     g.shakeX = g.shakeY = 0;
     if (!ok) return false;
+    g.clip();
     this.dialog.draw();
-    if (this.fade) this._drawFade();
+    const f = this.sceneFade;
+    g.sceneFade = f ? (f.t < FADE_FRAMES / 2 ? f.t / (FADE_FRAMES / 2) : (FADE_FRAMES - f.t) / (FADE_FRAMES / 2)) : 0;
     this.stats.drawMs = performance.now() - t0;
     if (this.showHitboxes) {
-      const g = this.gfx, cx = g.camX, cy = g.camY;
+      const cx = g.camX, cy = g.camY;
       g.camera(0, 0);
       for (const h of this.hitboxes) g.rect(h.x, h.y, h.w, h.h, h.c);
       g.camera(cx, cy);
@@ -260,12 +187,12 @@ export class Runtime {
       this.acc -= STEP_MS;
       steps++;
       this.input.update();
+      this.gfx.pad = this.input.device === 'pad';
       if (!this._update()) return;
     }
     if (steps > 0) {
       if (!this._draw()) return;
       this.gfx.present();
-      // frames actually drawn per second
       this._fpsCount++;
       if (now - this._fpsTime >= 1000) {
         this.stats.fps = Math.round(this._fpsCount * 1000 / (now - this._fpsTime));
@@ -275,11 +202,9 @@ export class Runtime {
     }
   }
 
-  _call(name) {
-    return this._run(this.fns && this.fns[name]);
-  }
+  _call(name) { return this._run(this.fns && this.fns[name]); }
 
-  // Run one of the cart's functions; a crash stops the game and shows the error.
+  // Run one of the game's functions; a crash stops the game and reports the error.
   _run(fn, self) {
     if (typeof fn !== 'function') return true;
     try {
@@ -300,19 +225,19 @@ export class Runtime {
       throw new Error('scene: give it an object with update() and draw() in it, like scene(titleScreen)');
     }
     if (how === 'fade') {
-      if (this.fade?.next === obj) return obj;     // already fading there
-      this.fade = { next: obj, t: 0, switched: false };
+      if (this.sceneFade?.next === obj) return obj;     // already fading there
+      this.sceneFade = { next: obj, t: 0, switched: false };
       return obj;
     }
     if (how !== undefined) throw new Error(`scene: the 2nd thing can only be "fade" (you gave ${JSON.stringify(how)})`);
-    this.fade = null;
+    this.sceneFade = null;
     this.current = obj;
     obj?.init?.();
     return obj;
   }
 
   _sceneUpdate() {
-    const f = this.fade;
+    const f = this.sceneFade;
     if (!f) return this._run(this.current?.update, this.current);
     // While fading, the scenes stand still. Halfway (screen fully dark) the new one starts.
     f.t++;
@@ -321,20 +246,8 @@ export class Runtime {
       this.current = f.next;
       if (!this._run(f.next?.init, f.next)) return false;
     }
-    if (f.t >= FADE_FRAMES) this.fade = null;
+    if (f.t >= FADE_FRAMES) this.sceneFade = null;
     return true;
-  }
-
-  _drawFade() {
-    const half = FADE_FRAMES / 2, t = this.fade.t;
-    const dark = Math.round((t < half ? t / half : (FADE_FRAMES - t) / half) * 16);
-    if (dark <= 0) return;
-    const g = this.gfx, cx = g.camX, cy = g.camY;
-    g.camera(0, 0);
-    for (let y = 0; y < SCREEN_H; y++) {
-      for (let x = 0; x < SCREEN_W; x++) if (BAYER[(y & 3) * 4 + (x & 3)] < dark) g.pset(x, y, 0);
-    }
-    g.camera(cx, cy);
   }
 
   // Particles, tweens and shake move on by one frame; then() callbacks of finished tweens run.
@@ -346,120 +259,159 @@ export class Runtime {
   _fail(e) {
     this.stop();
     const message = `${e?.name || 'Error'}: ${e?.message ?? e}`;
-    const line = errorLine(e);
+    const { file, line } = errorPlace(e);
+    const source = this.files?.find((f) => f.name === (file || 'main.js'))?.code || '';
     // a plain-English explanation, e.g. "Did you mean player?"
-    const hint = explainError(message, this.code, Object.keys(this._api()));
-    this.onError({ message, line, hint });
-    this._drawError(message, line, hint);
+    const hint = explainError(message, source, Object.keys(this._apiNames || {}));
+    this.onError({ message, file, line, hint });
+    this._drawError(message, file, line, hint);
   }
 
-  _drawError(message, line, hint) {
+  _drawError(message, file, line, hint) {
     const g = this.gfx;
-    g.shakeX = g.shakeY = 0;
-    g.camera(0, 0);
-    g.cls(22);
-    g.rectfill(0, 0, SCREEN_W, 11, 7);
-    g.print('CART CRASHED' + (line ? `  LINE ${line}` : ''), 4, 3, 5);
-    const msg = wrap(message, 38).slice(0, 6);
-    msg.forEach((l, i) => g.print(l, 4, 18 + i * 7, 25));
-    if (hint) wrap(hint, 38).slice(0, 13 - msg.length).forEach((l, i) => g.print(l, 4, 25 + (msg.length + i) * 7, 12));
-    g.print('FIX THE CODE, THEN PRESS RUN', 4, SCREEN_H - 10, 24);
+    if (!g.ram) return;
+    g.reset();
+    g.sceneFade = 0;
+    // the game's own colours can't be trusted any more: borrow the first few slots
+    g.ram.colors[0] = rgb15(5, 4, 7); g.ram.colors[1] = rgb15(25, 10, 7); g.ram.colors[2] = rgb15(31, 30, 27); g.ram.colors[3] = rgb15(29, 23, 9);
+    g.cls(0);
+    g.rectfill(0, 0, SCREEN_W, 14, 1);
+    g.print('The game stopped', 6, 3, 2, { font: 'big' });
+    const where = file ? `${file}${line ? `, line ${line}` : ''}` : '';
+    let y = 20;
+    if (where) { g.print(where, 6, y, 3, { font: 'big' }); y += 12; }
+    for (const l of g.wrap(message, SCREEN_W - 12, { font: 'big' }).split('\n').slice(0, 5)) { g.print(l, 6, y, 2, { font: 'big' }); y += 10; }
+    y += 4;
+    if (hint) for (const l of g.wrap(hint, SCREEN_W - 12, { font: 'big' }).split('\n')) { if (y > SCREEN_H - 12) break; g.print(l, 6, y, 3, { font: 'big' }); y += 10; }
     g.present();
   }
 
-  // Everything a cart's code can call. This is the console's whole "API".
+  // Everything a game's code can call. This is the console's whole "API".
   _api() {
     const g = this.gfx, snd = this.sound, inp = this.input;
     const api = {};
     for (const f of GFX_FUNCS) api[f] = g[f].bind(g);
-    for (const f of SOUND_FUNCS) api[f] = snd[f].bind(snd);
     for (const f of JUICE_FUNCS) api[f] = this.juice[f].bind(this.juice);
-    api.scene = (obj, how) => this._scene(obj, how);
+    const byName = (list, n, what) => {
+      if (typeof n !== 'string') return n | 0;
+      const i = list.findIndex((x) => x && x.name === n);
+      if (i < 0) throw new Error(`${what}: nothing is named ${JSON.stringify(n)}. Names in this project: ${list.map((x) => x?.name).filter(Boolean).join(', ') || '(none yet)'}`);
+      return i;
+    };
+    const findAnim = (name, fn) => {
+      const a = this.animByName.get(name);
+      if (!a) throw new Error(`${fn}: there is no animation named ${JSON.stringify(name)}. This project has: ${[...this.animByName.keys()].join(', ') || '(none yet)'}`);
+      return a;
+    };
+    const animFrame = (a, start, speed) => {
+      const i = Math.floor(Math.max(0, this.frame - start) / Math.max(1, speed ?? a.speed));
+      return a.loop === false ? Math.min(a.frames.length - 1, i) : i % a.frames.length;
+    };
     Object.assign(api, {
-      // music(n) plays song n from the MUSIC tab; music() or music(-1) stops it
-      music: (n = -1) => {
-        this.musicNow = n < 0 || !this.ram.songs[n] ? -1 : n;
-        if (this.musicNow < 0) return snd.stopMusic?.();
-        snd.playMusic?.(this.ram.songs[n], this.ram.patterns);
+      scene: (obj, how) => this._scene(obj, how),
+
+      // ---- animations made in the ART tab ----
+      // aspr("hero walk", x, y, { flipX }) draws the right frame for this moment
+      aspr: (name, x, y, opts) => {
+        const a = findAnim(name, 'aspr'), o = opts || {};
+        const i = o.frame !== undefined ? ((o.frame | 0) % a.frames.length + a.frames.length) % a.frames.length : animFrame(a, o.start || 0, o.speed);
+        g.spr(a.frames[i], x, y, { w: a.w, h: a.h, ...o });
       },
-      // sfx(n) plays sound effect n from the SFX tab (on its usual channel, or on ch)
+      // anim([1, 2, 3, 2], 8) or anim("hero walk"): which tile to show right now
+      anim: (frames, speed, start = 0) => {
+        if (typeof frames === 'string') { const a = findAnim(frames, 'anim'); return a.frames[animFrame(a, start, speed)]; }
+        if (!Array.isArray(frames) || !frames.length) throw new Error('anim: give it a list of tile numbers, like anim([1, 2, 3, 2]), or the name of an animation');
+        return frames[Math.floor(Math.max(0, this.frame - start) / Math.max(1, speed ?? 8)) % frames.length];
+      },
+      // has a play-once animation that began on frame `start` reached its end?
+      animdone: (name, start = 0) => {
+        const a = findAnim(name, 'animdone');
+        return this.frame - start >= a.frames.length * a.speed;
+      },
+
+      // ---- sound ----
+      sound: (ch, note, secs, vol, opts) => snd.sound?.(ch, note, secs, vol, opts && typeof opts.inst === 'string' ? { ...opts, inst: byName(this.ram.instruments, opts.inst, 'sound') } : opts),
+      play: (ch, notes, opts) => snd.play?.(ch, notes, opts && typeof opts.inst === 'string' ? { ...opts, inst: byName(this.ram.instruments, opts.inst, 'play') } : opts),
+      quiet: (ch) => snd.quiet?.(ch),
+      // music(n) or music("town") plays a song from the MUSIC tab; music() stops it
+      music: (n = -1) => {
+        if (n === null || n === -1) { this.musicNow = -1; return snd.stopMusic?.(); }
+        const i = byName(this.ram.songs, n, 'music');
+        if (!this.ram.songs[i]) throw new Error(`music(${n}): songs are numbered 0 to ${this.ram.songs.length - 1}`);
+        if (this.musicNow === i && snd.musicPlaying) return;      // already playing: don't restart it
+        this.musicNow = i;
+        snd.playMusic?.(this.ram.songs[i]);
+      },
+      musicvol: (v = 1) => { snd.musicVolume = Math.min(1, Math.max(0, +v || 0)); },
+      // sfx(n) or sfx("coin") plays a sound effect from the SFX tab
       sfx: (n, ch) => {
-        const fx = this.ram.sfx[n | 0];
-        if (!fx) throw new Error(`sfx(${n}): there are only ${this.ram.sfx.length} sound effects (0-${this.ram.sfx.length - 1})`);
+        const i = byName(this.ram.sfx, n, 'sfx');
+        const fx = this.ram.sfx[i];
+        if (!fx) throw new Error(`sfx(${n}): sound effects are numbered 0 to ${this.ram.sfx.length - 1}`);
         snd.playSfx?.(fx, ch);
       },
-      // save(key, value) keeps a value (number, text, list or object) even after the game is closed.
-      // load(key, fallback) gets it back, or fallback if nothing was saved yet. save(key, null) forgets it.
+
+      // ---- save data ----
       save: (key, value) => {
-        const k = `retromium.save.${this.ram.name}`;
+        const k = `rna.save.${this.ram.name}`;
         const all = JSON.parse(storage.get(k) || '{}');
         if (value === null || value === undefined) delete all[key];
         else all[key] = value;
         storage.set(k, JSON.stringify(all));
       },
       load: (key, fallback = null) => {
-        const all = JSON.parse(storage.get(`retromium.save.${this.ram.name}`) || '{}');
+        const all = JSON.parse(storage.get(`rna.save.${this.ram.name}`) || '{}');
         return key in all ? all[key] : fallback;
       },
-      // debugging helpers: shown in the DEBUG panel under the console
+
+      // ---- debugging ----
       watch: (name, value) => { this.watches.set(String(name), value); },
-      hitbox: (x, y, w, h, c = 8) => {
-        if (this.showHitboxes) this.hitboxes.push({ x: Math.floor(x - this.gfx.camX), y: Math.floor(y - this.gfx.camY), w, h, c });
+      hitbox: (x, y, w, h, c = 4) => {
+        if (this.showHitboxes) this.hitboxes.push({ x: Math.floor(x - g.camX), y: Math.floor(y - g.camY), w, h, c });
       },
+      log: (...args) => this.onLog(args.map((a) => (typeof a === 'object' ? safeJson(a) : String(a))).join(' ')),
+
+      // ---- input ----
       btn: (b, player) => inp.btn(b, player),
       btnp: (b, player) => inp.btnp(b, player),
+      btnr: (b, player) => inp.btnr(b, player),
+      gamepad: () => inp.device === 'pad',
+
       ...collisionApi(g),
       // say("Hi!") opens a text box; talking() is true while one is showing
       say: (text, opts) => this.dialog.say(text, opts),
       talking: () => this.dialog.open,
-      // anim([1, 2, 3, 2], 8): which sprite of a looping animation to show right now
-      anim: (frames, speed = 8, start = 0) => {
-        if (!Array.isArray(frames) || !frames.length) throw new Error('anim: give it a list of sprite numbers, like anim([1, 2, 3, 2])');
-        const i = Math.floor(Math.max(0, this.frame - start) / Math.max(1, speed));
-        return frames[i % frames.length];
-      },
+
+      // ---- colour, time, maths ----
+      rgb: (r, gr, b) => rgb15(r, gr, b),
       t: () => this.frame / FPS,
       frame: () => this.frame,
       rnd: (n = 1) => Math.random() * n,
       rndi: (n) => Math.floor(Math.random() * n),
+      pick: (list) => list[Math.floor(Math.random() * list.length)],
       flr: Math.floor, ceil: Math.ceil, round: Math.round, abs: Math.abs,
       min: Math.min, max: Math.max, sqrt: Math.sqrt,
       sin: Math.sin, cos: Math.cos, atan2: Math.atan2, PI: Math.PI,
       sgn: (v) => (v < 0 ? -1 : 1),
       clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
       lerp: (a, b, k) => a + (b - a) * k,
-      log: (...args) => this.onLog(args.map((a) => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ')),
+      dist: (x0, y0, x1, y1) => Math.hypot(x1 - x0, y1 - y0),
       W: SCREEN_W,
       H: SCREEN_H,
     });
+    this._apiNames = api;
     return api;
   }
 }
 
-function sameNumbers(a, b) {
-  if (!a || !b || a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
+/** The names of everything in the API (for the editor's hints and the tests). */
+export function apiNames() {
+  const stub = new Proxy({}, { get: () => () => {} });
+  const g = new Proxy({}, { get: (_t, k) => (k === 'queue' ? [] : () => {}) });
+  const rt = new Runtime({ gfx: g, input: stub, sound: stub });
+  return Object.keys(rt._api());
 }
 
-// Find the cart line where an error happened, from the browser's stack trace.
-function errorLine(e) {
-  const m = /<anonymous>:(\d+):\d+/.exec(e?.stack || '');
-  if (!m) return null;
-  const line = parseInt(m[1], 10) - HEADER_LINES;
-  return line > 0 ? line : null;
-}
-
-function wrap(text, width) {
-  const out = [];
-  for (const para of String(text).split('\n')) {
-    let line = '';
-    for (const word of para.split(' ')) {
-      if ((line + ' ' + word).trim().length > width) { if (line) out.push(line); line = word; }
-      else line = (line + ' ' + word).trim();
-      while (line.length > width) { out.push(line.slice(0, width)); line = line.slice(width); }
-    }
-    out.push(line);
-  }
-  return out;
+function safeJson(v) {
+  try { return JSON.stringify(v); } catch { return String(v); }
 }

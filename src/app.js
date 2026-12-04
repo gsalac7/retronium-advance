@@ -1,0 +1,520 @@
+// =====================================================================
+//  app.js: wires the whole workshop together
+// ---------------------------------------------------------------------
+//  Three columns: the project list (left), the editors (middle) and the
+//  console that runs the game (right). This file owns the open project,
+//  saving, the menus, running the game, and showing errors. Each editor
+//  is its own file in src/editors/ and only talks to the `app` object
+//  defined here (the contract is described in src/editors/shared.js).
+// =====================================================================
+
+import { Gfx } from './console/gfx.js';
+import { Input, KEYMAP } from './console/input.js';
+import { Sound } from './console/sound.js';
+import { Runtime } from './console/runtime.js';
+import { MAP_COUNT, FILE_COUNT, newMap, SONG_COUNT, SFX_COUNT, INSTRUMENT_COUNT, newInstrument } from './console/specs.js';
+import { emptyCart, toJSON, fromJSON, validFileName, songUsed, sfxUsed, CART_EXT } from './cart.js';
+import * as storage from './storage.js';
+import { h, download, pickFile, escapeHtml } from './editors/shared.js';
+import { createCodeEditor } from './editors/code.js';
+import { createArtEditor } from './editors/art.js';
+import { createMapEditor } from './editors/map.js';
+import { createMusicEditor } from './editors/music.js';
+import { createSfxEditor } from './editors/sfx.js';
+import { EXAMPLES } from './examples/index.js';
+import { exportHtml } from './export.js';
+import { API_DOCS, API_GROUPS, signature } from './help/api-docs.js';
+
+const $ = (sel) => document.querySelector(sel);
+
+// ---------- the console ----------
+const canvas = $('#screen');
+const gfx = new Gfx(canvas);
+const input = new Input();
+const sound = new Sound();
+input.attach(window);
+
+let cart = emptyCart('my game');
+let projectId = null;
+let dirty = false;
+let saveTimer = null;
+let problems = [];       // crashes: { message, file, line, hint }
+let logs = [];
+let pane = 'output';
+let activeTab = 'code';
+
+const runtime = new Runtime({
+  gfx, input, sound,
+  onError: (e) => { problems = [e]; editors.code.setError(e); setPane('output'); renderProject(); },
+  onLog: (text) => { logs.push(text); if (logs.length > 300) logs.shift(); if (pane === 'output') renderPane(); },
+  onState: (on) => {
+    $('#btn-stop').disabled = !on;
+    $('#btn-pause').disabled = !on;
+    $('#btn-step').disabled = true;
+    $('#btn-pause').textContent = 'Pause';
+    $('#screen-idle').hidden = true;
+    input.enabled = on && document.activeElement === canvas;
+    if (!on) sound.setRam(cart);
+  },
+});
+
+// ---------- small UI helpers ----------
+
+function toast(text, kind = 'info') {
+  let host = $('.toasts');
+  if (!host) { host = h('div.toasts'); document.body.append(host); }
+  const el = h(`div.toast.${kind}`, {}, text);
+  host.append(el);
+  setTimeout(() => el.classList.add('out'), 2600);
+  setTimeout(() => el.remove(), 3000);
+}
+
+/** A window in the middle of the page. Returns { el, close }. */
+function modal(content, { wide = false, onClose = () => {} } = {}) {
+  const box = h(`div.dialog${wide ? '.wide' : ''}`, { role: 'dialog', 'aria-modal': 'true' }, content);
+  const wrap = h('div.backdrop', { onmousedown: (e) => { if (e.target === wrap) close(); } }, box);
+  let closed = false;
+  function close() {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey, true);
+    wrap.remove();
+    onClose();
+  }
+  function onKey(e) {
+    if (e.key === 'Escape' && [...document.querySelectorAll('.backdrop')].pop() === wrap) { e.preventDefault(); e.stopPropagation(); close(); }
+  }
+  document.addEventListener('keydown', onKey, true);
+  document.body.append(wrap);
+  return { el: box, close };
+}
+
+function confirmBox({ title, body = '', confirm = 'OK', cancel = 'Cancel' }) {
+  return new Promise((resolve) => {
+    let answer = false;
+    const ok = h('button.btn.primary', { onclick: () => { answer = true; m.close(); } }, confirm);
+    const m = modal([
+      h('h2', {}, title), body ? h('p', {}, body) : null,
+      h('div.actions', {}, cancel ? h('button.btn', { onclick: () => m.close() }, cancel) : null, ok),
+    ], { onClose: () => resolve(answer) });
+    ok.focus();
+  });
+}
+
+function promptBox({ title, label = '', value = '', confirm = 'OK' }) {
+  return new Promise((resolve) => {
+    let answer = null;
+    const field = h('input.text', { type: 'text', value, spellcheck: false });
+    const done = () => { answer = field.value.trim(); m.close(); };
+    field.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done(); } });
+    const m = modal([
+      h('h2', {}, title), label ? h('p', {}, label) : null, field,
+      h('div.actions', {}, h('button.btn', { onclick: () => m.close() }, 'Cancel'), h('button.btn.primary', { onclick: done }, confirm)),
+    ], { onClose: () => resolve(answer) });
+    field.focus();
+    field.select();
+  });
+}
+
+// ---------- the app object the editors use ----------
+
+const app = {
+  get cart() { return cart; },
+  sound,
+  toast,
+  confirm: confirmBox,
+  prompt: promptBox,
+  changed(what = 'art') {
+    dirty = true;
+    $('#save-status').textContent = 'Saving…';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 700);
+    if (what !== 'code') sound.invalidate();
+    if (what !== 'code' || app._filesDirty) scheduleProjectRender();
+  },
+  open(tab, ref) { openTab(tab, ref); },
+  run,
+  saveNow,
+  fileShown() { renderProject(); },
+};
+
+const editors = {
+  code: createCodeEditor(app),
+  art: createArtEditor(app),
+  maps: createMapEditor(app),
+  music: createMusicEditor(app),
+  sfx: createSfxEditor(app),
+};
+for (const [name, ed] of Object.entries(editors)) {
+  ed.el.hidden = true;
+  ed.el.dataset.editor = name;
+  $('#editor-host').append(ed.el);
+}
+
+function openTab(tab, ref) {
+  if (!editors[tab]) return;
+  if (tab !== activeTab) editors[activeTab].hide();
+  for (const [name, ed] of Object.entries(editors)) ed.el.hidden = name !== tab;
+  for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.tab === tab);
+  activeTab = tab;
+  editors[tab].show(ref);
+  renderProject();
+}
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) openTab(b.dataset.tab); });
+
+// ---------- saving and loading ----------
+
+async function saveNow() {
+  clearTimeout(saveTimer);
+  if (!projectId) { projectId = storage.newId(); storage.setCurrentId(projectId); }
+  try {
+    const size = await storage.saveProject(projectId, toJSON(cart));
+    dirty = false;
+    $('#save-status').textContent = `Saved · ${size < 1e6 ? Math.round(size / 1024) + ' KB' : (size / 1048576).toFixed(1) + ' MB'}`;
+  } catch (e) {
+    $('#save-status').textContent = 'Not saved!';
+    toast('Could not save in this browser. Use Project → Save a project file to keep your work.', 'bad');
+    console.warn(e);
+  }
+}
+
+/** Make `next` the open project. id null means "not saved yet: give it a new slot". */
+function setCart(next, id = null) {
+  runtime.stop();
+  sound.quiet();
+  cart = next;
+  projectId = id;
+  if (id) storage.setCurrentId(id);
+  problems = []; logs = [];
+  sound.setRam(cart);
+  $('#project-name').value = cart.name;
+  $('#screen-idle').hidden = false;
+  for (const ed of Object.values(editors)) ed.load();
+  editors.code.setError(null);
+  openTab(activeTab);
+  renderPane();
+  if (!id) saveNow(); else $('#save-status').textContent = 'Saved';
+}
+
+$('#project-name').addEventListener('change', (e) => {
+  cart.name = e.target.value.trim().slice(0, 32) || 'untitled';
+  e.target.value = cart.name;
+  app.changed('code');
+});
+
+async function openFile() {
+  const file = await pickFile('.json,application/json');
+  if (!file) return;
+  try {
+    setCart(fromJSON(JSON.parse(await file.text())));
+    toast(`Opened "${cart.name}"`, 'good');
+  } catch (e) {
+    toast(e.message.includes('Retronium') ? e.message : 'That file could not be read as a project.', 'bad');
+  }
+}
+
+function downloadProject() {
+  const safe = cart.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'project';
+  download(safe + CART_EXT, JSON.stringify(toJSON(cart)));
+  toast('Project file saved to your downloads', 'good');
+}
+
+async function newProject() {
+  const name = await promptBox({ title: 'New project', label: 'What is the game called? (You can change it later.)', value: 'my game', confirm: 'Create' });
+  if (name === null) return;
+  await saveNow();
+  setCart(emptyCart(name.slice(0, 32) || 'my game'));
+  openTab('code');
+}
+
+async function showShelf() {
+  await saveNow();
+  const list = await storage.listProjects();
+  const grid = h('div.shelf');
+  const m = modal([h('h2', {}, 'My projects'), h('p', {}, 'Projects are kept in this browser. Download a project file now and then as a backup.'), grid], { wide: true });
+  const fmt = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const draw = (items) => grid.replaceChildren(...items.map((p) => h('div.card', {
+    onclick: async () => { const data = await storage.loadProject(p.id); if (data) { setCart(fromJSON(data), p.id); m.close(); } },
+  },
+  h('b', {}, p.name + (p.id === projectId ? '  (open now)' : '')),
+  h('span.hint', {}, `${fmt(p.updated)} · ${Math.max(1, Math.round(p.size / 1024))} KB`),
+  p.id === projectId ? null : h('div', {}, h('button.btn.small.danger', {
+    onclick: async (e) => {
+      e.stopPropagation();
+      if (!await confirmBox({ title: `Delete "${p.name}"?`, body: 'This removes it from this browser for good.', confirm: 'Delete' })) return;
+      await storage.deleteProject(p.id);
+      draw(await storage.listProjects());
+    },
+  }, 'Delete')))));
+  draw(list);
+}
+
+function showExamples() {
+  const grid = h('div.shelf');
+  const m = modal([h('h2', {}, 'Example games'), h('p', {}, 'Each one opens as a new project of your own: play it, read its code, change anything. Your current project stays in My projects.'), grid], { wide: true });
+  grid.replaceChildren(...EXAMPLES.map((ex) => h('div.card', {
+    onclick: async () => {
+      await saveNow();
+      try { setCart(ex.build()); m.close(); openTab('code'); toast(`Opened "${ex.title}". Press Run!`, 'good'); } catch (e) { console.error(e); toast('That example failed to load: ' + e.message, 'bad'); }
+    },
+  }, h('b', {}, ex.title), h('span.hint', {}, ex.blurb), h('div.tags', {}, (ex.tags || []).map((t) => h('span.tag', {}, t))))));
+}
+
+async function exportGame() {
+  try {
+    const html = await exportHtml(cart);
+    const safe = cart.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'game';
+    download(safe + '.html', html, 'text/html');
+    toast('Game exported: one .html file you can put on any website', 'good');
+  } catch (e) {
+    console.error(e);
+    toast('Export failed: ' + e.message, 'bad');
+  }
+}
+
+// the Project menu
+{
+  const menu = $('#project-menu'), list = menu.querySelector('.menu-list');
+  $('#btn-project').addEventListener('click', (e) => { e.stopPropagation(); list.hidden = !list.hidden; });
+  document.addEventListener('click', () => { list.hidden = true; });
+  const acts = { new: newProject, shelf: showShelf, examples: showExamples, open: openFile, download: downloadProject, export: exportGame };
+  list.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) acts[b.dataset.act](); });
+}
+
+// ---------- running the game ----------
+
+function run() {
+  problems = []; logs = [];
+  editors.code.setError(null);
+  runtime.stop();
+  sound._ensure();          // this click is what allows the browser to make sound
+  const ok = runtime.boot(cart);
+  renderPane();
+  renderProject();
+  if (ok) { canvas.focus(); input.enabled = true; }
+}
+
+function stop() {
+  runtime.stop();
+  $('#screen-idle').hidden = false;
+}
+
+$('#btn-run').addEventListener('click', run);
+$('#btn-run2').addEventListener('click', run);
+$('#btn-stop').addEventListener('click', stop);
+$('#btn-pause').addEventListener('click', () => {
+  runtime.setPaused(!runtime.paused);
+  $('#btn-pause').textContent = runtime.paused ? 'Resume' : 'Pause';
+  $('#btn-step').disabled = !runtime.paused;
+  canvas.focus();
+});
+$('#btn-step').addEventListener('click', () => { if (runtime.running && runtime.paused) runtime.step(); });
+$('#btn-full').addEventListener('click', () => { $('#screen-wrap').requestFullscreen?.(); canvas.focus(); });
+
+// The game only gets the keyboard while the screen has focus, so typing in an
+// editor never moves the player (and playing never types into your code).
+canvas.addEventListener('focus', () => { input.enabled = runtime.running; });
+canvas.addEventListener('blur', () => { input.enabled = false; input.keys.clear(); });
+canvas.addEventListener('mousedown', () => canvas.focus());
+
+document.addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key === 'Enter') { e.preventDefault(); run(); return; }
+  if (e.key === 'Escape' && document.activeElement === canvas && runtime.running && !document.fullscreenElement) { stop(); return; }
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); return; }
+  // undo / redo for the art, map and sound editors (the code editor has its own)
+  if (mod && e.key.toLowerCase() === 'z' && activeTab !== 'code' && !e.target.closest('input, textarea, select, .cm-editor')) {
+    e.preventDefault();
+    if (e.shiftKey) editors[activeTab].redo(); else editors[activeTab].undo();
+  }
+  if (mod && e.key.toLowerCase() === 'y' && activeTab !== 'code' && !e.target.closest('input, textarea, select, .cm-editor')) {
+    e.preventDefault();
+    editors[activeTab].redo();
+  }
+});
+
+setInterval(() => {
+  const s = runtime.stats;
+  $('#stat').textContent = runtime.running ? `${s.fps} fps · ${(s.updateMs + s.drawMs).toFixed(1)} ms` : (input.padName ? 'gamepad ready' : '');
+  if (runtime.running && pane === 'output' && runtime.watches.size) renderPane();
+}, 400);
+window.addEventListener('gamepadconnected', (e) => toast(`Gamepad connected: ${e.gamepad.id.split('(')[0].trim()}`, 'good'));
+
+// ---------- the panel under the screen ----------
+
+function setPane(name) {
+  pane = name;
+  for (const b of document.querySelectorAll('#console-tabs button')) b.classList.toggle('on', b.dataset.pane === name);
+  renderPane();
+}
+$('#console-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) setPane(b.dataset.pane); });
+
+function renderPane() {
+  const body = $('#console-body');
+  const count = $('#problem-count');
+  count.hidden = !problems.length;
+  count.textContent = problems.length;
+  if (pane === 'output') {
+    const kids = problems.map((p) => h('div.problem', {},
+      h('button.where', { onclick: () => openTab('code', { file: p.file || 'main.js', line: p.line }) }, `${p.file || 'main.js'}${p.line ? `, line ${p.line}` : ''}`),
+      h('div.msg', {}, p.message),
+      p.hint ? h('div.tip', {}, p.hint) : null));
+    if (runtime.watches.size) {
+      kids.push(h('div.watch', {}, [...runtime.watches].flatMap(([k, v]) => [h('b', {}, k), h('span', {}, typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : typeof v === 'object' ? JSON.stringify(v) : String(v))])));
+    }
+    kids.push(...logs.slice(-200).map((l) => h('div.line', {}, l)));
+    if (!kids.length) kids.push(h('div.hint', {}, 'Nothing yet. Errors show up here with the file and line; log("hello") prints here; watch("hp", hp) shows a live value.'));
+    kids.push(h('label.field', { style: { marginTop: '10px' } }, h('input', { type: 'checkbox', checked: runtime.showHitboxes, onchange: (e) => { runtime.showHitboxes = e.target.checked; } }), 'Show hitboxes (boxes drawn with hitbox())'));
+    const atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 30;
+    body.replaceChildren(...kids);
+    if (atEnd && logs.length) body.scrollTop = body.scrollHeight;
+  } else if (pane === 'controls') {
+    const keyName = (code) => code.replace('Arrow', '').replace('Key', '').replace('ShiftLeft', 'Shift');
+    const rows = ['up', 'down', 'left', 'right', 'a', 'b', 'l', 'r', 'start', 'select'].map((b) => {
+      const key = Object.entries(KEYMAP).find(([, v]) => v === b)[0];
+      const padNames = { a: 'A (bottom) or Y', b: 'B (right) or X', l: 'L1 / L2', r: 'R1 / R2', start: 'Start', select: 'Select / Back' };
+      return [h('span', {}, h('kbd', {}, keyName(key))), h('span', {}, [h('b', {}, b.toUpperCase()), ` · gamepad: ${padNames[b] || 'D-pad or left stick'}`])];
+    });
+    body.replaceChildren(
+      h('p.hint', { style: { marginTop: 0 } }, 'Click the game screen first so it has the keyboard. A gamepad works as soon as you press a button on it.'),
+      h('div.keys-help', {}, rows.flat()),
+      h('p.hint', {}, h('kbd', {}, 'Esc'), ' stops the game. ', h('kbd', {}, 'Ctrl/⌘ Enter'), ' runs it from anywhere.'));
+  } else {
+    const search = h('input.text.ref-search', { type: 'text', placeholder: 'Search the console functions…', spellcheck: false });
+    const out = h('div');
+    const draw = () => {
+      const q = search.value.trim().toLowerCase();
+      const kids = [];
+      for (const [id, title] of API_GROUPS) {
+        const names = Object.keys(API_DOCS).filter((n) => API_DOCS[n].group === id && (!q || n.toLowerCase().includes(q) || API_DOCS[n].doc.toLowerCase().includes(q)));
+        if (!names.length) continue;
+        kids.push(h('div.ref-group', {}, title));
+        for (const n of names) kids.push(h('div.ref-item', {}, h('code', {}, signature(n)), h('p', {}, API_DOCS[n].doc), h('pre', {}, API_DOCS[n].ex)));
+      }
+      out.replaceChildren(...(kids.length ? kids : [h('div.hint', {}, 'Nothing matches.')]));
+    };
+    search.addEventListener('input', draw);
+    body.replaceChildren(search, out);
+    draw();
+  }
+}
+
+// ---------- the project list (left) ----------
+
+let projectRenderQueued = false;
+function scheduleProjectRender() {
+  if (projectRenderQueued) return;
+  projectRenderQueued = true;
+  setTimeout(() => { projectRenderQueued = false; renderProject(); }, 250);
+}
+
+async function addFile() {
+  if (cart.files.length >= FILE_COUNT) return toast(`A project can hold ${FILE_COUNT} files.`, 'bad');
+  let name = await promptBox({ title: 'New file', label: 'A name ending in .js (code) or .json (data). Use a slash for folders, like scenes/title.js', value: 'player.js', confirm: 'Create' });
+  if (name === null) return;
+  if (!/\.\w+$/.test(name)) name += '.js';
+  if (!validFileName(name)) return toast('Use letters, numbers, - and _ in file names, ending in .js or .json', 'bad');
+  if (cart.files.some((f) => f.name === name)) return toast('There is already a file with that name.', 'bad');
+  const base = name.split('/').pop().replace(/\.\w+$/, '');
+  const code = name.endsWith('.json') ? '{\n  \n}\n'
+    : `// ${name}\n// Share things with other files using "export", and bring them in with:\n//   import { ${base} } from './${name}';\n\nexport const ${/^[A-Za-z_$][\w$]*$/.test(base) ? base : 'thing'} = {\n  \n};\n`;
+  cart.files.push({ name, code });
+  cart.files.sort((a, b) => (a.name === 'main.js' ? -1 : b.name === 'main.js' ? 1 : a.name.localeCompare(b.name)));
+  editors.code.filesChanged();
+  app.changed('code');
+  openTab('code', { file: name });
+}
+
+async function renameFile(f) {
+  const name = await promptBox({ title: `Rename ${f.name}`, label: 'Files that import it will need their import line updated too.', value: f.name, confirm: 'Rename' });
+  if (name === null || name === f.name) return;
+  if (!validFileName(name)) return toast('Use letters, numbers, - and _ in file names, ending in .js or .json', 'bad');
+  if (cart.files.some((x) => x.name === name)) return toast('There is already a file with that name.', 'bad');
+  const from = f.name;
+  f.name = name;
+  editors.code.filesChanged([from, name]);
+  app.changed('code');
+  renderProject();
+}
+
+async function deleteFile(f) {
+  if (!await confirmBox({ title: `Delete ${f.name}?`, body: 'The file is removed from the project. This cannot be undone.', confirm: 'Delete' })) return;
+  cart.files = cart.files.filter((x) => x !== f);
+  editors.code.filesChanged();
+  app.changed('code');
+  renderProject();
+}
+
+function renderProject() {
+  const host = $('#project');
+  const kids = [];
+  const section = (title, onAdd, addTitle) => kids.push(h('h3', {}, title, onAdd ? h('button', { title: addTitle, onclick: onAdd }, '+') : null));
+  const item = (label, icon, on, onclick, extra = {}) => h(`button.item${on ? '.on' : ''}${extra.cls || ''}`, { onclick, title: extra.title || label, ondblclick: extra.ondblclick },
+    h('span.icon', {}, icon), h('span.name', {}, label), extra.tail || null);
+
+  // code files, grouped by folder
+  section('Code', addFile, 'Add a code or data file');
+  const errFile = problems[0] ? (problems[0].file || 'main.js') : null;
+  let lastFolder = '';
+  for (const f of cart.files) {
+    const parts = f.name.split('/'), folder = parts.slice(0, -1).join('/');
+    if (folder !== lastFolder) { if (folder) kids.push(h('div.folder', {}, '▾ ' + folder + '/')); lastFolder = folder; }
+    const tail = f.name === 'main.js' ? null : h('span', {},
+      h('button.x', { title: 'Rename', onclick: (e) => { e.stopPropagation(); renameFile(f); } }, '✎'),
+      h('button.x', { title: 'Delete', onclick: (e) => { e.stopPropagation(); deleteFile(f); } }, '×'));
+    kids.push(item(parts.pop(), f.name.endsWith('.json') ? '{}' : 'js', activeTab === 'code' && editors.code.currentFile === f.name,
+      () => openTab('code', { file: f.name }), { cls: (folder ? '.indent' : '') + (errFile === f.name ? '.err' : ''), title: f.name, tail }));
+  }
+
+  section('Art');
+  kids.push(item('Tile sheet & palettes', '▦', activeTab === 'art', () => openTab('art')));
+  for (const a of cart.anims) kids.push(item(a.name, '▶', false, () => openTab('art', { anim: a.name }), { cls: '.indent', title: `Animation "${a.name}": ${a.frames.length} frames of ${a.w * 8}×${a.h * 8}` }));
+
+  section('Maps', cart.maps.length < MAP_COUNT ? async () => {
+    const name = await promptBox({ title: 'New map', label: 'A name for the map (you use it in code: usemap("name")).', value: `map ${cart.maps.length}`, confirm: 'Create' });
+    if (name === null) return;
+    cart.maps.push(newMap(name.slice(0, 24) || `map ${cart.maps.length}`));
+    app.changed('maps');
+    openTab('maps', { map: cart.maps.length - 1 });
+  } : null, 'Add a map');
+  cart.maps.forEach((m, i) => kids.push(item(m.name, '▤', false, () => openTab('maps', { map: i }), { title: `${m.name}: ${m.w}×${m.h} tiles` })));
+
+  section('Music');
+  let anySong = false;
+  for (let i = 0; i < SONG_COUNT; i++) if (songUsed(cart, i)) { anySong = true; kids.push(item(cart.songs[i].name || `song ${i}`, '♪', false, () => openTab('music', { song: i }))); }
+  if (!anySong) kids.push(h('div.empty', {}, 'No songs yet'));
+  kids.push(h('div.folder', {}, 'Instruments'));
+  for (let i = 0; i < INSTRUMENT_COUNT; i++) if (cart.instruments[i]) kids.push(item(cart.instruments[i].name, '∿', false, () => openTab('music', { instrument: i }), { cls: '.indent' }));
+
+  section('Sound effects');
+  let anySfx = false;
+  for (let i = 0; i < SFX_COUNT; i++) if (sfxUsed(cart, i)) { anySfx = true; kids.push(item(cart.sfx[i].name || `sfx ${i}`, '✦', false, () => openTab('sfx', { sfx: i }))); }
+  if (!anySfx) kids.push(h('div.empty', {}, 'No sound effects yet'));
+
+  const top = host.scrollTop;
+  host.replaceChildren(...kids);
+  host.scrollTop = top;
+}
+
+// ---------- start up ----------
+
+window.addEventListener('beforeunload', () => { if (dirty) saveNow(); });
+
+(async function start() {
+  let loaded = false;
+  try {
+    const id = storage.getCurrentId();
+    const data = id ? await storage.loadProject(id) : null;
+    if (data) { setCart(fromJSON(data), id); loaded = true; }
+  } catch (e) { console.warn('Could not open the last project:', e); }
+  if (!loaded) {
+    // first visit: start with the first example so there is something to play
+    let first = null;
+    try { first = EXAMPLES[0]?.build(); } catch (e) { console.warn(e); }
+    setCart(first || emptyCart('my game'));
+  }
+  renderPane();
+})();
+
+// for the browser's developer console, and for automated checks
+window.rna = { app, runtime, gfx, input, sound, editors, get cart() { return cart; }, setCart, run, stop, openTab, newInstrument, escapeHtml };

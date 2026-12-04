@@ -1,60 +1,59 @@
 // =====================================================================
 //  input.js: the joypad
 // ---------------------------------------------------------------------
-//  8 buttons, like a classic handheld. Input is "latched" once per game
-//  tick: update() takes a snapshot of what's held, and keeps the
-//  previous snapshot so btnp() can tell "just pressed" from "held".
-//  Keyboard, on-screen buttons and USB/Bluetooth gamepads all feed in.
+//  Ten buttons: a D-pad, A and B, the L and R shoulder buttons, START
+//  and SELECT. Input is "latched" once per game tick: update() takes a
+//  snapshot of what's held, and keeps the previous snapshot so btnp()
+//  can tell "just pressed" from "held".
 //
-//  Two players: btn("left", 2) reads player 2, who uses W A S D, Q (A)
-//  and E (B) on the keyboard, or the second gamepad. Inside, player 2's
-//  buttons are stored with a "2:" in front ("2:left").
+//  The keyboard, the on-screen buttons and USB/Bluetooth gamepads all
+//  feed the same ten buttons. A second gamepad is player 2:
+//  btn("left", 2). Inside, player 2's buttons are stored as "2:left".
 // =====================================================================
 
-export const BUTTONS = ['left', 'right', 'up', 'down', 'a', 'b', 'start', 'select'];
+export const BUTTONS = ['left', 'right', 'up', 'down', 'a', 'b', 'l', 'r', 'start', 'select'];
 
-const KEYMAP = {
+export const KEYMAP = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
-  KeyZ: 'a', KeyX: 'b', Enter: 'start', ShiftLeft: 'select', ShiftRight: 'select',
+  KeyZ: 'a', KeyX: 'b', KeyA: 'l', KeyS: 'r',
+  Enter: 'start', ShiftLeft: 'select', ShiftRight: 'select',
 };
 
-// Player 2 on the same keyboard
-const KEYMAP2 = {
-  KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
-  KeyQ: 'a', KeyE: 'b', Digit1: 'start', Digit2: 'select',
+// Button numbers in the browser's "standard" gamepad layout. Both the bottom/right
+// face buttons and the left/top ones work as A/B, and the triggers double as L/R.
+const PAD = {
+  a: [0, 3], b: [1, 2], l: [4, 6], r: [5, 7], select: [8], start: [9],
+  up: [12], down: [13], left: [14], right: [15],
 };
-const keyButton = (code) => KEYMAP[code] ?? (KEYMAP2[code] ? `2:${KEYMAP2[code]}` : null);
-
-// Button numbers in the browser's "standard" gamepad layout.
-const PAD = { a: 0, b: 1, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
 
 export function isEditable(el) {
   if (!el) return false;
   if (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
-  return el.tagName === 'INPUT' && !['range', 'checkbox', 'button', 'file'].includes(el.type);
+  return el.tagName === 'INPUT' && !['range', 'checkbox', 'button', 'file', 'color'].includes(el.type);
 }
 
 export class Input {
   constructor() {
     this.keys = new Set();    // held on the keyboard
-    this.virtual = new Set(); // held via on-screen buttons
+    this.virtual = new Set(); // held via on-screen buttons (or tests)
     this.cur = new Set();     // snapshot for this tick
     this.prev = new Set();    // snapshot for the previous tick
-    this.enabled = false;     // only capture keys while a game runs
+    this.enabled = false;     // only capture keys while a game has focus
+    // What the player touched last: 'keys' or 'pad'. print("{A}") uses it.
+    this.device = 'keys';
+    this.padName = '';        // the connected gamepad's name, for the status line
   }
-
-  /** True if this key event is a game button (used to route keys away from editors). */
-  handles(e) { return keyButton(e.code) !== null; }
 
   attach(target = window) {
     target.addEventListener('keydown', (e) => {
-      const b = keyButton(e.code);
-      if (!b || !this.enabled || isEditable(e.target) || e.ctrlKey || e.metaKey) return;
+      const b = KEYMAP[e.code];
+      if (!b || !this.enabled || isEditable(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault(); // stop arrows from scrolling the page
       this.keys.add(b);
+      this.device = 'keys';
     });
     target.addEventListener('keyup', (e) => {
-      const b = keyButton(e.code);
+      const b = KEYMAP[e.code];
       if (b) this.keys.delete(b);
     });
     target.addEventListener('blur', () => this.keys.clear());
@@ -72,10 +71,11 @@ export class Input {
     this.prev = this.cur;
     const now = new Set([...this.keys, ...this.virtual]);
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
-    // the first gamepad is player 1, the second is player 2
-    [...pads].filter(Boolean).slice(0, 2).forEach((pad, n) => {
-      const add = (name) => now.add(n === 0 ? name : `2:${name}`);
-      for (const [name, i] of Object.entries(PAD)) if (pad.buttons[i]?.pressed) add(name);
+    const live = [...pads].filter(Boolean).slice(0, 2);
+    this.padName = live[0]?.id || '';
+    live.forEach((pad, n) => {
+      const add = (name) => { now.add(n === 0 ? name : `2:${name}`); if (n === 0) this.device = 'pad'; };
+      for (const [name, list] of Object.entries(PAD)) if (list.some((i) => pad.buttons[i]?.pressed)) add(name);
       if (pad.axes[0] < -0.5) add('left');
       if (pad.axes[0] > 0.5) add('right');
       if (pad.axes[1] < -0.5) add('up');
@@ -86,7 +86,8 @@ export class Input {
 
   btn(b, player = 1) { return this.cur.has(normalize(b, player)); }
   btnp(b, player = 1) { const n = normalize(b, player); return this.cur.has(n) && !this.prev.has(n); }
-  isDown(name) { return this.cur.has(name); }
+  /** True on the tick a button is let go. */
+  btnr(b, player = 1) { const n = normalize(b, player); return !this.cur.has(n) && this.prev.has(n); }
 }
 
 function normalize(b, player = 1) {

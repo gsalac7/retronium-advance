@@ -1,0 +1,190 @@
+// Headless tests for the console core: run with `npm test` (no browser needed).
+import assert from 'node:assert/strict';
+import { Gfx } from '../src/console/gfx.js';
+import { Input } from '../src/console/input.js';
+import { Runtime, apiNames } from '../src/console/runtime.js';
+import { transform, resolvePath } from '../src/console/modules.js';
+import { emptyCart, toJSON, fromJSON } from '../src/cart.js';
+import { cellOf, newInstrument, cellIndex } from '../src/console/specs.js';
+import { API_DOCS } from '../src/help/api-docs.js';
+
+globalThis.requestAnimationFrame = () => 0;
+globalThis.cancelAnimationFrame = () => {};
+
+const errors = [], logs = [];
+export function makeRuntime() {
+  const gfx = new Gfx();
+  const input = new Input();
+  const sound = { calls: [], sound(...a) { this.calls.push(['sound', ...a]); }, play() {}, quiet() {}, playMusic(s) { this.calls.push(['music', s]); }, stopMusic() {}, playSfx(f) { this.calls.push(['sfx', f]); }, setRam() {} };
+  const rt = new Runtime({ gfx, input, sound, onError: (e) => errors.push(e), onLog: (l) => logs.push(l) });
+  return { gfx, input, rt, sound };
+}
+const project = (files) => { const c = emptyCart('test'); c.files = Object.entries(files).map(([name, code]) => ({ name, code })); return c; };
+
+// 1. The starter project boots and draws.
+{
+  const { gfx, input, rt } = makeRuntime();
+  assert.equal(rt.boot(emptyCart()), true, JSON.stringify(errors));
+  input.press('right');
+  for (let i = 0; i < 120; i++) assert.ok(rt.step(), JSON.stringify(errors));
+  assert.ok(new Set(gfx.fb).size >= 3, 'starter should draw a few colours');
+  console.log('starter project ran 120 frames');
+}
+
+// 2. Multi-file projects: imports, exports, default exports, folders, JSON, live bindings.
+{
+  const { rt } = makeRuntime();
+  logs.length = 0; errors.length = 0;
+  const cart = project({
+    'main.js': `import { player, step as movePlayer } from './actors/player.js';
+import Title, { VERSION } from './scenes/title.js';
+import items from './data/items.json';
+import * as util from './util.js';
+import { count, bump } from './util.js';
+function init() { bump(); log(VERSION, items.potion.heal, util.twice(4), Title.name, count, util.count); }
+function update() { movePlayer(); }
+function draw() { cls(0); pset(player.x, 10, 2); }`,
+    'actors/player.js': `import { twice } from '../util.js';
+export const player = { x: 0 };
+export function step() { player.x += twice(1); }`,
+    'scenes/title.js': `export const VERSION = "v1";
+export default { name: "title" };`,
+    'data/items.json': '{ "potion": { "heal": 20 } }',
+    'util.js': `export let count = 0;
+export function bump() { count++; }
+export const twice = (n) => n * 2;`,
+  });
+  assert.equal(rt.boot(cart), true, JSON.stringify(errors));
+  for (let i = 0; i < 5; i++) assert.ok(rt.step(), JSON.stringify(errors));
+  // destructured imports are copies (documented); namespace imports stay live
+  assert.equal(logs[0], 'v1 20 8 title 0 1');
+  assert.equal(rt.gfx.fb[10 * 240 + 10], 2, 'player moved 2px per frame for 5 frames');
+  console.log('multi-file project ok:', logs[0]);
+}
+
+// 3. Errors name the right file and line.
+{
+  const { rt } = makeRuntime();
+  errors.length = 0;
+  rt.boot(project({
+    'main.js': `import { hurt } from './enemy.js';\nfunction update() {\n  hurt();\n}\n`,
+    'enemy.js': `// enemies\nexport function hurt() {\n  let hp = 3;\n  missingThing();\n}\n`,
+  }));
+  rt.step();
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].file, 'enemy.js');
+  assert.equal(errors[0].line, 4, `expected line 4, got ${errors[0].line}`);
+  console.log('runtime error place ok:', errors[0].file, errors[0].line, '-', errors[0].message);
+
+  errors.length = 0;
+  rt.boot(project({ 'main.js': `import { nope } from './nothere.js';` }));
+  assert.match(errors[0].message, /no file with that name/);
+  errors.length = 0;
+  rt.boot(project({ 'main.js': `import './bad.js';`, 'bad.js': `let a = ;` }));
+  assert.equal(errors[0].file, 'bad.js');
+  assert.match(errors[0].message, /SyntaxError/);
+  console.log('missing file + syntax error reported:', errors[0].message);
+}
+
+// 4. transform keeps line counts; paths resolve.
+{
+  const src = `import {\n  a,\n  b as c\n} from './x.js';\nexport function f() {}\nexport const k = 1;\nexport { a, c as d };\n`;
+  const t = transform(src, 'dir/main.js');
+  assert.equal(t.code.split('\n').length, src.split('\n').length);
+  assert.deepEqual(t.imports, ['dir/x.js']);
+  assert.deepEqual(t.exports, ['f', 'k', 'a', 'd']);
+  assert.equal(resolvePath('scenes/a/b.js', '../../util.js'), 'util.js');
+  console.log('transform ok');
+}
+
+// 5. Graphics: palettes, layers with flip + parallax + wrap, sprites (plain, flipped, scaled, rotated, sorted).
+{
+  const { gfx, rt } = makeRuntime();
+  const cart = project({ 'main.js': 'function draw() {}' });
+  // tile 1: left half slot 1, right half slot 2
+  for (let i = 0; i < 64; i++) cart.tiles[64 + i] = (i % 8) < 4 ? 1 : 2;
+  cart.tilePal[1] = 3;
+  cart.maps[0].layers[0][0] = cellOf(1, 3);
+  cart.maps[0].layers[0][1] = cellOf(1, 5, true);
+  rt.boot(cart);
+  gfx.cls(0); gfx.layer(0);
+  assert.equal(gfx.fb[0], 3 * 16 + 1); assert.equal(gfx.fb[7], 3 * 16 + 2);
+  assert.equal(gfx.fb[8], 5 * 16 + 2, 'flipped cell with its own palette'); assert.equal(gfx.fb[15], 5 * 16 + 1);
+  gfx.cls(0); gfx.camera(16, 0); gfx.layer(0, { parallax: 0.5 });
+  assert.equal(gfx.fb[0], 5 * 16 + 2, 'parallax 0.5 scrolls half as far');
+  gfx.cls(0); gfx.camera(0, 0); gfx.layer(0, { wrap: true, x: -8 });
+  assert.equal(gfx.fb[8], 3 * 16 + 1, 'wrap + offset');
+  gfx.cls(0); gfx.spr(1, 100, 50); gfx.spr(1, 120, 50, { flipX: true, pal: 7 });
+  assert.equal(gfx.fb[50 * 240 + 100], 49); assert.equal(gfx.fb[50 * 240 + 120], 7 * 16 + 2);
+  gfx.cls(0); gfx.spr(1, 100, 50, { scale: 2 });
+  assert.equal(gfx.fb[46 * 240 + 96], 49, 'scaled x2 around its middle'); assert.equal(gfx.fb[61 * 240 + 111], 50);
+  gfx.cls(0); gfx.spr(1, 100, 50, { rot: Math.PI });
+  assert.equal(gfx.fb[50 * 240 + 100], 50, 'rotated half a turn');
+  gfx.cls(0); gfx.spr(1, 10, 10, { z: 5, pal: 1 }); gfx.spr(1, 10, 10, { z: 1, pal: 2 }); gfx.sprites();
+  assert.equal(gfx.fb[10 * 240 + 10], 17, 'higher z is drawn last');
+  gfx.setpal(2, 3, 31, 0, 0); assert.deepEqual(gfx.getpal(2, 3), [31, 0, 0]);
+  gfx.resetpal(); assert.notDeepEqual(gfx.getpal(2, 3), [31, 0, 0]);
+  gfx.clip(0, 0, 10, 10); gfx.cls(0); gfx.rectfill(0, 0, 240, 160, 9); assert.equal(gfx.fb[11], 0); assert.equal(gfx.fb[9], 9); gfx.clip();
+  assert.ok(gfx.textw('Hello', { font: 'big' }) > gfx.textw('Hello', { font: 'small' }));
+  console.log('graphics ok');
+}
+
+// 6. Collision, named animations, named sounds, save data.
+{
+  const { rt, sound } = makeRuntime();
+  logs.length = 0; errors.length = 0;
+  const cart = project({ 'main.js': `
+const p = { x: 0, y: 0, w: 8, h: 8 };
+function init() {
+  usemap("cave");
+  const hit = move(p, 40, 0);
+  log(p.x, hit.x, solid(20, 4), mapw(), anim("blink", 4), flagat(20, 4, 0));
+  collidelayers(0); log(solid(20, 4)); collidelayers();
+  aspr("blink", 10, 10); music("theme"); sfx("coin");
+  save("best", { score: 12 }); log(load("best").score, load("nothing", 7));
+}` });
+  cart.maps.push({ name: 'cave', w: 10, h: 10, layers: [0, 1, 2, 3].map(() => new Uint16Array(100)) });
+  cart.maps[1].layers[1][2] = cellOf(5);
+  cart.flags[5] = 1;
+  cart.anims.push({ name: 'blink', w: 1, h: 1, frames: [7, 8], speed: 4, loop: true });
+  cart.songs[2].name = 'theme'; cart.sfx[9].name = 'coin';
+  assert.equal(rt.boot(cart), true, JSON.stringify(errors));
+  assert.deepEqual(logs, ['8 true true 10 7 true', 'false', '12 7']);
+  assert.equal(sound.calls.find((c) => c[0] === 'music')[1], cart.songs[2]);
+  assert.equal(sound.calls.find((c) => c[0] === 'sfx')[1], cart.sfx[9]);
+  console.log('collision, animations, named sounds, save data ok');
+}
+
+// 7. Projects survive a save/load round trip.
+{
+  const a = emptyCart('round trip');
+  a.files.push({ name: 'lib/util.js', code: 'export const x = 1;' });
+  for (let i = 0; i < a.tiles.length; i += 7) a.tiles[i] = i % 16;
+  a.colors[37] = 0x1234; a.tilePal[9] = 4; a.flags[9] = 0x81;
+  a.maps.push({ name: 'big', w: 200, h: 150, layers: [0, 1, 2, 3].map(() => new Uint16Array(30000)) });
+  a.maps[1].layers[2][29999] = cellOf(1023, 15, true, true);
+  a.anims.push({ name: 'run', w: 2, h: 3, frames: [1, 3, 5], speed: 6, loop: false });
+  a.instruments[9] = newInstrument('voice', { type: 'sample', sample: Int8Array.from([0, 50, -50, 127, -128]), sampleLoop: true, sampleNote: 48 });
+  a.patterns[cellIndex(3, 7, 31)] = 60;
+  a.songs[1] = { name: 'town', bpm: 96, loop: false, order: [3, 3, 4] };
+  a.sfx[5] = { name: 'zap', speed: 2, inst: 6, len: 4, pitch: a.sfx[5].pitch.map((_, i) => i), vol: a.sfx[5].vol.map((_, i) => i % 16) };
+  const json = JSON.stringify(toJSON(a));
+  const b = fromJSON(JSON.parse(json));
+  for (const k of ['tiles', 'colors', 'tilePal', 'flags', 'patterns', 'files', 'anims', 'songs', 'sfx']) assert.deepEqual(b[k], a[k], k);
+  assert.deepEqual(b.maps[1].layers[2], a.maps[1].layers[2]);
+  assert.deepEqual(b.instruments[9], a.instruments[9]);
+  assert.deepEqual(b.instruments[0], a.instruments[0]);
+  console.log('project round trip ok,', json.length, 'bytes; empty project is', JSON.stringify(toJSON(emptyCart())).length, 'bytes');
+}
+
+// 8. Every API function is documented, and nothing documented is missing.
+{
+  const names = apiNames();
+  const undocumented = names.filter((n) => !API_DOCS[n]);
+  const missing = Object.keys(API_DOCS).filter((n) => API_DOCS[n].kind !== 'yours' && !names.includes(n));
+  assert.deepEqual(undocumented, [], 'API functions without docs');
+  assert.deepEqual(missing, [], 'documented functions that do not exist');
+  console.log('API docs cover all', names.length, 'names');
+}
+
+console.log('\nall core tests passed');
