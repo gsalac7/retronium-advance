@@ -30,6 +30,7 @@
 import {
   EditorView, EditorState, Prec, keymap, basicSetup, indentWithTab, javascript, syntaxHighlighting, indentUnit,
 } from '../../vendor/codemirror.js';
+import { vimKeys, followVimKeys } from './vim-keys.js';
 import { codeHints } from './code-hints.js';
 import { codeHighlight, codeTheme } from './code.js';
 import { h } from './shared.js';
@@ -114,11 +115,12 @@ export function buildAlong(node, lesson, { app, owner }) {
     host, errEl, resultEl, showEl, actions, finishEl, foot);
   node.replaceWith(box);
 
-  const view = new EditorView({
+  const view = followVimKeys(new EditorView({
     parent: host,
     state: EditorState.create({
       doc: saved.code ?? lesson.start,
       extensions: [
+          vimKeys(),     // first, so Vim sees keys before the ordinary shortcuts (Settings > Fonts)
         Prec.highest(keymap.of([{ key: 'Mod-Enter', run: () => { check(); return true; } }])),
         basicSetup,
         keymap.of([indentWithTab]),
@@ -131,7 +133,7 @@ export function buildAlong(node, lesson, { app, owner }) {
         EditorView.updateListener.of((u) => { if (u.docChanged) edited(); }),
       ],
     }),
-  });
+  }));
   // Ctrl/⌘ + Enter anywhere else runs your project; inside the box it checks the step and must stop there.
   box.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') e.stopPropagation(); });
 

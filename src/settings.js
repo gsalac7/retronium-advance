@@ -222,7 +222,7 @@ const options = (map, cur) => Object.entries(map).map(([k, v]) => `<option value
  * Fill `el` with the settings controls. `s` is changed in place and saved on every change.
  * extras: { shells, filters } (name -> { label, ... }) from the handheld, and onChange(key).
  */
-export function mountSettings(el, s, { shells = null, filters = null, onChange = () => {} } = {}) {
+export function mountSettings(el, s, { shells = null, filters = null, vimOpt = null, onChange = () => {} } = {}) {
   const swatch = (k, t) => {
     const v = t.vars;
     return `<button class="theme-swatch${k === s.theme ? ' on' : ''}" data-theme="${k}" title="${esc(t.label)}" style="background:${v.paper};color:${v.ink};border-color:${v['line-strong']}">
@@ -265,6 +265,9 @@ export function mountSettings(el, s, { shells = null, filters = null, onChange =
         <div class="section-title">Menus, buttons and labels</div>
         <label class="field set-row"><span>Font</span><select data-k="uiFont">${options(UI_FONTS, s.uiFont)}</select></label>
         <p class="hint">Pixel fonts look the part; plain ones are easier on the eyes for long sessions.</p>
+${vimOpt ? `<div class="section-title">Keys</div>
+        <label class="field set-row"><input type="checkbox" data-vim${vimOpt.on() ? ' checked' : ''}><span>Vim keys in every code box: the Code tab, Guide examples and build-along lessons</span></label>
+        <p class="hint">Esc for commands, i to type. In the Code tab <code>:w</code> saves and <code>:run</code> plays.</p>` : ''}
       </div>
       <div class="set-page" ${page === 'console' ? '' : 'hidden'}>
         ${shells ? `<div class="section-title">Frame colour</div>
@@ -311,6 +314,7 @@ export function mountSettings(el, s, { shells = null, filters = null, onChange =
       t.closest('.set-colour').classList.toggle('changed', k in s.custom);
       commit('theme');
     } else if (t.name === 'skin') { s.skin = t.value; commit('skin'); draw(); }
+    else if ('vim' in t.dataset) { vimOpt.set(t.checked); onChange('vim'); }
     else if (t.dataset.k) {
       const k = t.dataset.k;
       s[k] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value;

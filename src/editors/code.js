@@ -24,6 +24,7 @@ import {
   EditorView, EditorState, StateEffect, StateField, Decoration, Prec, keymap,
   basicSetup, indentWithTab, javascript, HighlightStyle, syntaxHighlighting, indentUnit, tags as t, vim, Vim,
 } from '../../vendor/codemirror.js';
+import { vimKeysOn, setVimKeys, onVimKeys } from './vim-keys.js';
 import { codeHints } from './code-hints.js';
 import { h } from './shared.js';
 
@@ -158,11 +159,8 @@ function tweakNumbers(onTweak) {
   });
 }
 
-const VIM_KEY = 'rna.vim';
-
 export function createCodeEditor(app) {
-  let vimOn = false;
-  try { vimOn = localStorage.getItem(VIM_KEY) === 'on'; } catch { /* no storage */ }
+  let vimOn = vimKeysOn();
   // Vim's own commands for the two things you do most: :w saves, :run plays
   Vim.defineEx('write', 'w', () => { app.saveNow(); app.liveNow?.(); });
   Vim.defineEx('run', 'run', () => app.run());
@@ -259,9 +257,9 @@ export function createCodeEditor(app) {
   }
 
   /** Switch Vim keys on or off. Each file's editor is rebuilt (its undo history starts again). */
-  function setVim(on) {
-    vimOn = !!on;
-    try { localStorage.setItem(VIM_KEY, vimOn ? 'on' : 'off'); } catch { /* not kept */ }
+  function setVim(on) { setVimKeys(on); }
+  onVimKeys((on) => {
+    vimOn = on;
     const keep = current;
     const head = view.state.selection.main.head;
     if (keep && fileOf(keep)) fileOf(keep).code = view.state.doc.toString();
@@ -269,7 +267,7 @@ export function createCodeEditor(app) {
     current = null;
     if (keep) { showFile(keep); view.dispatch({ selection: { anchor: Math.min(head, view.state.doc.length) } }); view.focus(); }
     app.toast(vimOn ? 'Vim keys on. Press i to type, Esc for commands, :w to save, :run to play.' : 'Vim keys off.');
-  }
+  });
 
   return {
     el,

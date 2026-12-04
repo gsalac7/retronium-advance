@@ -8,6 +8,7 @@
 //  defined here (the contract is described in src/editors/shared.js).
 // =====================================================================
 
+import { vimKeysOn, setVimKeys } from './editors/vim-keys.js';
 import { Gfx } from './console/gfx.js';
 import { Input, KEYMAP, isEditable } from './console/input.js';
 import { Sound } from './console/sound.js';
@@ -474,6 +475,7 @@ function openSettings() {
   const m = modal([h('h2', {}, 'Settings'), body, h('div.actions', {}, h('button.btn.primary', { onclick: () => m.close() }, 'Done'))], { wide: true });
   mountSettings(body, settings, {
     ...settingsExtras,
+    vimOpt: { on: vimKeysOn, set: setVimKeys },
     onChange: (key) => {
       if (key === 'copied') toast('Colours copied. Paste them in Settings on another computer.', 'good');
       else if (key === 'paste-failed') toast('That does not look like copied colours.', 'bad');
@@ -834,13 +836,6 @@ async function openExample({ example, file = 'main.js', find = '' }) {
 Object.assign(app, { runDemo, updateDemo, stopDemo: stop, keepDemo, openExample });
 // build-along lessons in the Guide (src/editors/build-along.js): a trophy for finishing one
 app.award = (id) => awards.unlock(id);
-
-// The Guide button in the top bar opens the tab (Ctrl/⌘-click still opens the page in a window of its own).
-$('#btn-guide')?.addEventListener('click', (e) => {
-  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-  e.preventDefault();
-  openTab('guide');
-});
 
 /** index.html#guide/<page> (or #guide/<page>#<heading>) opens the Guide there; #open/… follows an "open:" link. */
 function followAddress() {

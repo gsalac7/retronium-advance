@@ -50,6 +50,9 @@ Picking a different theme on the Themes page starts again from that theme's colo
 
 All the fonts are stored with the workshop, so they work offline.
 
+The same page has **Vim keys in every code box**. Tick it to move and edit the way the Vim editor does in the Code tab,
+in the example boxes in the Guide and in the build-along lessons. See [the Code page](code-editor.md#vim-keys).
+
 ## Console
 
 - **Frame colour** recolours the frame around the game screen.

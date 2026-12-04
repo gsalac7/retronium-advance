@@ -202,8 +202,9 @@ The numbers beside them are frames per second and the milliseconds your `update`
 
 ## Vim keys
 
-If you know the Vim editor, press the **VIM** button at the bottom right of the Code tab. The button stays lit while
-Vim keys are on, and the choice is remembered.
+If you know the Vim editor, tick **Vim keys in every code box** in **Settings → Fonts**, or press the **VIM** button at
+the bottom right of the Code tab. Both are the same switch. It is remembered, and it applies everywhere you type code:
+the Code tab, the example boxes in the Guide and the build-along lessons. In a lesson, Ctrl/⌘ + Enter still checks your step.
 
 - You start in *normal* mode: `h` `j` `k` `l` move, `i` starts typing, `Esc` goes back to commands, `dd` deletes a line,
   `u` undoes, `/` searches, and so on.

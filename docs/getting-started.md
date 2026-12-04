@@ -34,7 +34,7 @@ Drag the thin bars between the three columns to resize them (double-click a bar 
 
 ## Reading the Guide
 
-The **Guide** tab (or **Guide** in the top bar) opens this manual in the middle column, beside the console.
+The **Guide** tab opens this manual in the middle column, beside the console.
 The list of pages is on the left; click a group's title to fold it away. The search box looks through page
 titles and headings. **←** and **→** above the page go back and forward, and the Guide remembers the page you
 were on and how far you had read. In a narrow window the list hides behind **☰ Pages**.
