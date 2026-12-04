@@ -4,13 +4,18 @@ Retronium Advance is a small games console that lives in a web page, together wi
 games for it: a code editor, a pixel-art editor, a map editor, a music editor and a sound-effect editor.
 There is nothing to install and no account: open the page and start.
 
+> **The best first thing to do:** [Build along: Acorn Rush](build-acorn-rush.md). You make a whole small game in 16 short
+> steps, typing into a box beside the text while the game runs and changes on the console. No experience needed.
+> [Lily Leap](build-lily-leap.md) is a shorter one about jumping.
+
 ## A look around
 
 The workshop has three columns.
 
 - **Left: the project.** Everything in your game: code files, the tile sheet and animations, maps, songs,
   instruments and sound effects. Click anything to open it.
-- **Middle: the editors.** Five tabs: **Code**, **Art**, **Maps**, **Music** and **Sound effects**.
+- **Middle: the editors.** Five tabs: **Code**, **Art**, **Maps**, **Music** and **Sound effects**, and next to
+  them the **Guide**: this manual, which you can read while the game screen stays in view.
 - **Right: the console.** The game screen, with **Run**, **Stop**, **Pause** and **Step** under it, and three
   panels: **Output** (errors and messages), **Controls** (which key is which button) and **Reference**
   (every function you can call, searchable).
@@ -23,9 +28,32 @@ Your work is saved in this browser automatically, a moment after every change. T
 The strip under the game screen shows what the game is being told: which device spoke last (keys, gamepad or mouse)
 and which buttons are held. Its lights are buttons too, so you can click them. With a gamepad plugged in,
 START runs the game. **Settings** (top right) changes the theme, colours, fonts and the screen's frame; see
-[Themes and settings](settings.md). The ★ beside it counts your trophies.
+[Themes and settings](settings.md). The trophy cup beside it counts your trophies.
 
 Drag the thin bars between the three columns to resize them (double-click a bar to put it back).
+
+## Reading the Guide
+
+The **Guide** tab (or **Guide** in the top bar) opens this manual in the middle column, beside the console.
+The list of pages is on the left; click a group's title to fold it away. The search box looks through page
+titles and headings. **←** and **→** above the page go back and forward, and the Guide remembers the page you
+were on and how far you had read. In a narrow window the list hides behind **☰ Pages**.
+
+Some pages have a box marked **Try it**. It holds a whole small game that you can change:
+
+- **Run on the console** plays it on the game screen. Your own project is not touched or saved over;
+  the normal **Run** button plays your game again.
+- While it runs, anything you type in the box changes the game straight away. If the code has a mistake,
+  the box says what is wrong and on which line; fix it and the game starts again.
+- **Stop** ends it, **Reset** puts back the code as the page has it, and **Keep as a project** makes a new
+  project of your own that starts with that code.
+
+Links that look like a small blue tag, such as "see it in Skyline Courier", open one of the example games in
+the **Code** tab with the line in question selected. The example opens as a project of your own (if you
+opened it before, your copy is used again). Click the **Guide** tab to come back to where you were reading.
+
+The same pages can be read on their own at `docs.html`, without the console; there the demos are shown as
+plain code with a link back to the workshop. `index.html#guide/console-spec` opens the workshop straight on a page.
 
 ## Play something first
 
@@ -76,6 +104,10 @@ The console calls three functions that you write:
 - `draw()` runs after each update. Clear the screen and draw everything, back to front.
 
 Press **Run**. Move the dot with the arrow keys; Z beeps.
+
+Leave it running and change `cls(10)` to `cls(3)`: the background changes a moment later, without starting
+over. That is [live editing](code-editor.md#live-editing): while a game runs, changes to its code, art and maps
+show up at once. **Restart** under the screen starts it from the beginning.
 
 ### Draw a character
 
@@ -160,11 +192,15 @@ plain-English hint. Click the file name to jump there; the line is highlighted i
 
 - `log("hp", hp)` prints a message in Output.
 - `watch("hp", hp)` shows a value that updates live while the game runs.
-- **Pause** freezes the game; **Step** moves it forward one frame at a time.
+- **Pause** freezes the game; **Step** (the small button beside it, an arrow against a bar) moves it forward one
+  frame at a time.
 
 ## Where next
 
 - [The example games](examples.md): six games to take apart.
+- [Game design](design-index.md): how games work underneath. The loop, the maths and the physics, a jump worked out from first
+  principles, collisions, game feel, cameras, enemies and level building, with about a hundred small demos you can run on the
+  console and change as you read.
 - [Console specification](console-spec.md): what the machine can do.
 - [API reference](api-reference.md): every function, with examples.
 - [Putting it on the web](deploying.md): share a finished game, or host the whole workshop.

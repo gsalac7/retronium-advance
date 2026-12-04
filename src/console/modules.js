@@ -25,7 +25,12 @@
 //
 //  A file runs the first time something imports it, and only once.
 //  .json files can be imported too:  import items from './data/items.json'
+//
+//  Live editing (swap, further down) runs changed files again while the
+//  game carries on; hot-reload.js decides what they keep.
 // =====================================================================
+
+import { instrument, hotSession } from './hot-reload.js';
 
 const ID = '[A-Za-z_$][\\w$]*';
 
@@ -121,75 +126,158 @@ export const HEADER_LINES = 4;
 /**
  * Compile a whole project. `files` is [{ name, code }].
  * `api` is the console API object; every name in it becomes a plain word in every file.
- * Returns { run(entry) } where run executes the entry file and returns its
- * { init, update, draw } (plain functions in the file, or exports).
+ * Returns { run(entry), swap(changes), names(), source(name) }.
+ *   run    executes the entry file and returns its { init, update, draw }
+ *          (plain functions in the file, or exports).
+ *   swap   live editing: loads changed files again while the game keeps its values (see below).
+ * `live: true` prepares the files for swap() (see hot-reload.js); without it files run exactly
+ * as written, which is what exported games and play.html do.
  * Throws errors carrying .file and .line when they can be worked out.
  */
-export function compileProject(files, api) {
-  const byName = new Map(files.map((f) => [f.name, f]));
-  const cache = new Map();
+export function compileProject(files, api, { live = false } = {}) {
+  let sources = new Map(files.map((f) => [f.name, String(f.code)]));   // what is running: file name -> text
+  let mods = new Map();          // file name -> { name, exports, entry, ... } for every file that has run
+  let entryName = 'main.js';
+  const compiled = new Map();    // file name -> { code, fn, t, decls }: unchanged files are not compiled twice
+  const importsCache = new Map();
   const apiNames = Object.keys(api);
-  const running = [];
-  const late = [];        // import lines to fill in again once everything has loaded
 
-  function require(path, from) {
-    if (cache.has(path)) return cache.get(path).exports;
-    let file = byName.get(path);
-    if (!file && !/\.\w+$/.test(path)) file = byName.get(path + '.js');   // './player' works like './player.js'
-    if (!file) {
-      const near = [...byName.keys()].find((n) => n.split('/').pop() === path.split('/').pop());
-      const err = new Error(`${from || 'The game'} imports "${path}", but there is no file with that name.` + (near ? ` Did you mean "./${relative(from, near)}"?` : ''));
-      err.file = from; err.noStack = true;
-      throw err;
+  // './player' works like './player.js'
+  const resolve = (src, path) => (src.has(path) ? path : (!/\.\w+$/.test(path) && src.has(path + '.js') ? path + '.js' : null));
+
+  function prepare(name, code) {
+    const hit = compiled.get(name);
+    if (hit && hit.code === code && hit.entry === (name === entryName)) return hit;
+    const t = transform(code, name);
+    const isEntry = name === entryName;
+    // The file's code sits inside a block, so it may reuse API names (`let t = 0`) without errors.
+    const body = (inner, extra) => `"use strict"; const { ${apiNames.join(', ')} } = __api;\n{ ${t.head}\n${inner}\n;${t.tail}${extra}`
+      + (isEntry ? ' return { init: typeof init === "function" ? init : __exports.init, update: typeof update === "function" ? update : __exports.update, draw: typeof draw === "function" ? draw : __exports.draw };' : '')
+      + `\n}\n//# sourceURL=${sourceName(name)}`;
+    const make = (text) => new Function('__api', '__require', '__exports', '__late', '__keep', '__state', text);   // eslint-disable-line no-new-func
+    const out = { code, t, entry: isEntry, fn: null, decls: null };
+    if (live) {
+      // the live-editing version of the file; if our rewriting broke it, quietly use the plain one
+      try { const h = instrument(t.code); out.fn = make(body(h.code, h.tail)); out.decls = h.decls; } catch { out.fn = null; }
     }
-    const mod = { exports: {} };
-    cache.set(file.name, mod);
-    cache.set(path, mod);
-    if (file.name.endsWith('.json')) {
-      try { mod.exports.default = JSON.parse(file.code); } catch (e) {
-        const err = new Error(`${file.name} is not valid JSON: ${e.message}`);
-        err.file = file.name; err.noStack = true;
+    if (!out.fn) {
+      try {
+        out.fn = make(body(t.code, ''));
+      } catch (e) {
+        e.file = name;
+        e.line = syntaxErrorLine(code);
+        e.noStack = true;
+        throw e;
+      }
+    }
+    compiled.set(name, out);
+    return out;
+  }
+
+  // Run `entry` and everything it imports. Files in `reuse` are not run again; `olds` are the
+  // records from before a swap (their values are carried over by the hot session).
+  function load(src, reuse, olds) {
+    const cache = new Map(reuse);
+    const late = [];        // import lines to fill in again once everything has loaded
+    const fresh = [];
+    const session = live ? hotSession() : null;
+
+    function require(path, from) {
+      const name = resolve(src, path);
+      if (!name) {
+        const near = [...src.keys()].find((n) => n.split('/').pop() === path.split('/').pop());
+        const err = new Error(`${from || 'The game'} imports "${path}", but there is no file with that name.` + (near ? ` Did you mean "./${relative(from, near)}"?` : ''));
+        err.file = from; err.noStack = true;
         throw err;
       }
+      if (cache.has(name)) return cache.get(name).exports;
+      const code = src.get(name);
+      const mod = { name, exports: {} };
+      cache.set(name, mod);
+      fresh.push(name);
+      if (name.endsWith('.json')) {
+        try { mod.exports.default = JSON.parse(code); } catch (e) {
+          const err = new Error(`${name} is not valid JSON: ${e.message}`);
+          err.file = name; err.noStack = true;
+          throw err;
+        }
+        return mod.exports;
+      }
+      const p = prepare(name, code);
+      mod.decls = p.decls;
+      const keep = p.decls ? session.keeper(mod, olds?.get(name)) : undefined;
+      mod.entry = p.fn(api, require, mod.exports, (f) => late.push(f), keep, (s) => { mod.state = s; });
       return mod.exports;
     }
-    const t = transform(file.code, file.name);
-    const isEntry = running.length === 0;
-    // The file's code sits inside a block, so it may reuse API names (`let t = 0`) without errors.
-    const body = `"use strict"; const { ${apiNames.join(', ')} } = __api;\n{ ${t.head}\n${t.code}\n;${t.tail}`
-      + (isEntry ? ' return { init: typeof init === "function" ? init : __exports.init, update: typeof update === "function" ? update : __exports.update, draw: typeof draw === "function" ? draw : __exports.draw };' : '')
-      + `\n}\n//# sourceURL=${sourceName(file.name)}`;
-    let fn;
+
     try {
-      // eslint-disable-next-line no-new-func
-      fn = new Function('__api', '__require', '__exports', '__late', body);
+      require(entryName, null);
+      for (const f of late) f();
+      session?.commit();
     } catch (e) {
-      e.file = file.name;
-      e.line = syntaxErrorLine(file.code);
-      e.noStack = true;
+      session?.rollback();
       throw e;
     }
-    running.push(file.name);
-    try {
-      mod.entry = fn(api, require, mod.exports, (f) => late.push(f));
-    } finally {
-      running.pop();
-    }
-    return mod.exports;
+    const e = cache.get(entryName).entry || {};
+    return { cache, fresh, replaced: session?.replaced || new Map(), fns: { init: e.init || null, update: e.update || null, draw: e.draw || null } };
+  }
+
+  // Which files does this one import? (Only reads the import lines; cached.)
+  function importsOf(src, name) {
+    if (!name.endsWith('.js')) return [];
+    const code = src.get(name);
+    let hit = importsCache.get(name);
+    if (!hit || hit.code !== code) { hit = { code, list: transform(code, name).imports }; importsCache.set(name, hit); }
+    return hit.list.map((p) => resolve(src, p) || p);
   }
 
   return {
     run(entry = 'main.js') {
-      if (!byName.has(entry)) {
+      if (!sources.has(entry)) {
         const err = new Error(`This project has no ${entry}. Every game starts from main.js.`);
         err.noStack = true;
         throw err;
       }
-      require(entry, null);
-      for (const f of late) f();
-      const e = cache.get(entry).entry || {};
-      return { init: e.init || null, update: e.update || null, draw: e.draw || null };
+      entryName = entry;
+      const r = load(sources, new Map(), null);
+      mods = r.cache;
+      return r.fns;
     },
+
+    /**
+     * Live editing. `changes` is a Map of file name -> new text (null = the file was deleted);
+     * files not named, or named with the text they already have, count as unchanged.
+     * The changed files and every file that imports them (directly or through others) run
+     * again; all other files are left exactly as they are. What the reloaded files keep is
+     * decided in hot-reload.js. Returns { fns, reloaded: [names], replaced: Map old -> new object }.
+     * If anything goes wrong it throws, and the game is still running its old code.
+     */
+    swap(changes) {
+      const next = new Map(sources);
+      const dirty = new Set();
+      for (const [name, code] of changes) {
+        if (code === null || code === undefined) { if (next.delete(name)) dirty.add(name); continue; }
+        if (next.get(name) !== String(code)) { next.set(name, String(code)); dirty.add(name); }
+      }
+      if (!dirty.size) return { fns: null, reloaded: [], replaced: new Map() };
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const name of next.keys()) {
+          if (!dirty.has(name) && importsOf(next, name).some((p) => dirty.has(p))) { dirty.add(name); grew = true; }
+        }
+      }
+      // a changed file nothing uses yet: remember its text, nothing to run
+      if (!dirty.has(entryName)) { sources = next; return { fns: null, reloaded: [], replaced: new Map() }; }
+      // compile first, so a typing mistake is found before any file runs
+      for (const name of dirty) if (mods.has(name) && next.has(name) && name.endsWith('.js')) prepare(name, next.get(name));
+      const r = load(next, [...mods].filter(([name]) => !dirty.has(name)), mods);
+      sources = next;
+      mods = r.cache;
+      return { fns: r.fns, reloaded: r.fresh, replaced: r.replaced };
+    },
+
+    names: () => [...sources.keys()],
+    source: (name) => sources.get(name),
   };
 }
 

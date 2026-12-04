@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "dev": "node serve.js 8378",
-    "test": "node --no-warnings tests/core.test.js && node --no-warnings tests/export.test.js && node --no-warnings tests/examples.test.js",
+    "test": "node --no-warnings tests/core.test.js && node --no-warnings tests/export.test.js && node --no-warnings tests/markdown.test.js && node --no-warnings tools/check-demos.mjs && node --no-warnings tests/examples.test.js && node --no-warnings tests/live.test.js && node --no-warnings tests/lessons.test.js",
     "docs": "node tools/make-api-docs.mjs",
     "build": "node tools/build-site.mjs",
     "vendor": "esbuild tools/codemirror-entry.js --bundle --format=esm --minify --outfile=vendor/codemirror.js",

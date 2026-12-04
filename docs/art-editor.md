@@ -1,5 +1,7 @@
 # The Art tab
 
+> New to this? There is a hands-on tutorial that goes step by step: [Draw your first character](tutorial-art.md).
+
 Everything your game shows, from the hero to the grass under their feet, is drawn in the Art tab. All of it
 lives on one big picture called the **tile sheet**, which you fill in a few pixels at a time. This page walks
 through the screen, the tools, colours, animations, and how to get your drawings into the game.

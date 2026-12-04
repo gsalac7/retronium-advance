@@ -21,8 +21,10 @@ export const ACHIEVEMENTS = [
   // getting started
   { id: 'first-run', icon: '▶', title: 'Power on', how: 'Run a game.' },
   { id: 'first-edit', icon: '✎', title: 'Hello, code', how: 'Change some code and run it.' },
+  { id: 'live-edit', icon: '⚡', title: 'Live wire', how: 'Change the code while the game is running and watch it update.' },
   { id: 'first-example', icon: '⎙', title: 'Cart collector', how: 'Open one of the example games.' },
   { id: 'all-examples', icon: '⧉', title: 'Game library', how: 'Open every example game.' },
+  { id: 'build-along', icon: '🌰', title: 'Built it myself', how: 'Finish a build-along lesson in the Guide, every step.' },
   // debugging
   { id: 'bug-fixed', icon: '🐞', title: 'Bug squasher', how: 'Fix a crash: run a game again after it stopped with an error, and have it work.' },
   { id: 'used-watch', icon: '👁', title: 'Detective', how: 'Use watch() or log() in a running game.' },

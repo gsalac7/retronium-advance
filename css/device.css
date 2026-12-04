@@ -30,9 +30,12 @@
 .device .power:hover { background: rgba(0, 0, 0, 0.15); }
 .device .led { width: 8px; height: 8px; border-radius: 50%; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.5); }
 .device.running .led { background: #6dff7a; box-shadow: 0 0 6px #6dff7a; }
-.device .brand { font: 700 11px var(--display, var(--sans)); letter-spacing: 0.06em; flex: 1; text-align: center; display: block; text-shadow: none; }
+.device .brand { font: 700 11px var(--display, var(--sans)); letter-spacing: 0.06em; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-align: center; display: block; text-shadow: none; }
 .device .brand span { font: italic 600 12px var(--serif); letter-spacing: 0; opacity: 0.85; }
-.device .bezel-label { font: 10px var(--mono); opacity: 0.7; }
+.device .bezel-label { font: 10px var(--mono); opacity: 0.7; white-space: nowrap; flex: none; }
+.device .power { flex: none; }
+/* a narrow column: the name alone */
+@container console (max-width: 350px) { .device .brand span, .device .bezel-label { display: none; } }
 
 /* ---------- the screen ---------- */
 .device .screen-wrap { position: relative; background: #000; border-radius: 4px; overflow: hidden; line-height: 0; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.05); }

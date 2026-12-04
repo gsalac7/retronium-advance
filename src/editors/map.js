@@ -36,18 +36,10 @@ const UNDO_BYTES = 16 * 1024 * 1024;   // a full 256x256 map is 512 KB per snaps
 // The dark colours behind the map (same family as --canvas in app.css), as ImageData pixels (ABGR).
 const BG_A = 0xff30252b, BG_B = 0xff392c33, BG_RGB = [0x2b, 0x25, 0x30];
 
-const svg = (paths) => `<svg viewBox="0 0 24 24">${paths}</svg>`;
+const ico = (name) => `<i class="ico i-${name}" aria-hidden="true"></i>`;   // the shared pixel icons (css/app.css)
 const ICONS = {
-  stamp: svg('<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>'),
-  erase: svg('<path d="M9 19l-5-5L14 4l6 6-9 9z"/><path d="M9 9l6 6"/><path d="M9 19h11"/>'),
-  rect: svg('<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M8 10h8M8 14h8"/>'),
-  fill: svg('<path d="M5 13l7-7 7 7-6 6a1.5 1.5 0 0 1-2 0z"/><path d="M12 6V3"/><path d="M5 13h14"/>'),
-  pick: svg('<path d="M16 4a2.1 2.1 0 0 1 3 3l-3 3-3-3z"/><path d="M14 8l-9 9v3h3l9-9"/>'),
-  select: svg('<rect x="4" y="5" width="16" height="14" stroke-dasharray="3 3"/>'),
-  undo: svg('<path d="M8 6L4 10l4 4"/><path d="M4 10h10a5 5 0 0 1 0 10h-3"/>'),
-  redo: svg('<path d="M16 6l4 4-4 4"/><path d="M20 10H10a5 5 0 0 0 0 10h3"/>'),
-  eye: svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
-  eyeOff: svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><path d="M4 4l16 16"/>'),
+  stamp: ico('pencil'), erase: ico('eraser'), rect: ico('fill-rect'), fill: ico('fill'), pick: ico('picker'), select: ico('select'),
+  undo: ico('undo'), redo: ico('redo'), eye: ico('eye'), eyeOff: ico('eye-off'),
 };
 const TOOLS = [
   ['stamp', 'B', 'Stamp: paint with the chosen tiles. Drag to keep stamping.'],

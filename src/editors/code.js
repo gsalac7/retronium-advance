@@ -13,6 +13,11 @@
 //
 //  Vim keys are optional (the VIM button under the editor, or Settings).
 //  In Vim mode :w saves and :run runs the game.
+//
+//  While the game runs, edits reach it live (the app does that; see
+//  "live editing" in app.js). Two things here help: saving (Ctrl+S, :w)
+//  applies the edit at once, and holding Alt while dragging sideways on
+//  a number, or scrolling over it, changes the number as you watch.
 // =====================================================================
 
 import {
@@ -88,13 +93,78 @@ const errorLineField = StateField.define({
   provide: (f) => EditorView.decorations.from(f),
 });
 
+// (the Guide's demo boxes wear the same colours: see src/editors/guide.js)
+export { highlight as codeHighlight, theme as codeTheme };
+
+// ---------- Alt + drag (or Alt + scroll) on a number changes it ----------
+// With live editing the running game follows along, so tuning a speed or a colour is a
+// matter of dragging until it feels right. Whole numbers move by 1, decimals by their
+// last digit (0.25 moves by 0.01); hold Shift as well for steps ten times bigger.
+function numberAt(view, x, y) {
+  const pos = view.posAtCoords({ x, y });
+  if (pos === null) return null;
+  const line = view.state.doc.lineAt(pos);
+  const re = /\d+(?:\.\d+)?|\.\d+/g;
+  for (let m; (m = re.exec(line.text));) {
+    const from = m.index, to = from + m[0].length;
+    if (pos - line.from < from || pos - line.from > to) continue;
+    const before = line.text[from - 1] || '';
+    if (/[\w$.#]/.test(before) || /[\w$]/.test(line.text[to] || '')) return null;      // part of a name (x2) or 0xff
+    // a minus sign counts as part of the number only where it cannot be a subtraction
+    const lead = line.text.slice(0, from).trimEnd();
+    const negative = lead.endsWith('-') && (lead.length === 1 || /[(\[{,=:;+\-*/%<>&|!?]\s*$/.test(lead.slice(0, -1)) || /\breturn\s*$/.test(lead.slice(0, -1)));
+    const start = negative ? line.from + lead.length - 1 : line.from + from;
+    const decimals = (m[0].split('.')[1] || '').length;
+    return { from: start, to: line.from + to, value: (negative ? -1 : 1) * parseFloat(m[0]), decimals, canBeNegative: negative || !lead.endsWith('-') };
+  }
+  return null;
+}
+
+function tweakNumbers(onTweak) {
+  let last = 0;
+  const write = (view, n, value) => {
+    if (value < 0 && !n.canBeNegative) value = 0;
+    const text = value.toFixed(n.decimals);
+    view.dispatch({ changes: { from: n.from, to: n.to, insert: text }, userEvent: 'input.tweak' });
+    n.to = n.from + text.length;
+    n.value = value;
+    // straight to the running game, but not more than about 30 times a second
+    const now = performance.now();
+    if (now - last > 33) { last = now; onTweak(); }
+  };
+  const step = (n, e) => (n.decimals ? 10 ** -n.decimals : 1) * (e.shiftKey ? 10 : 1);
+  return EditorView.domEventHandlers({
+    mousedown(e, view) {
+      if (!e.altKey || e.button !== 0) return false;
+      const n = numberAt(view, e.clientX, e.clientY);
+      if (!n) return false;
+      e.preventDefault();
+      const x0 = e.clientX, v0 = n.value;
+      document.body.style.cursor = 'ew-resize';
+      const move = (ev) => { const v = v0 + Math.round((ev.clientX - x0) / 4) * step(n, ev); if (v.toFixed(n.decimals) !== n.value.toFixed(n.decimals)) write(view, n, v); };
+      const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.style.cursor = ''; onTweak(); };
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', up);
+      return true;
+    },
+    wheel(e, view) {
+      if (!e.altKey || !e.deltaY) return false;
+      const n = numberAt(view, e.clientX, e.clientY);
+      if (!n) return false;
+      e.preventDefault();
+      write(view, n, n.value + (e.deltaY < 0 ? 1 : -1) * step(n, e));
+      return true;
+    },
+  });
+}
+
 const VIM_KEY = 'rna.vim';
 
 export function createCodeEditor(app) {
   let vimOn = false;
   try { vimOn = localStorage.getItem(VIM_KEY) === 'on'; } catch { /* no storage */ }
   // Vim's own commands for the two things you do most: :w saves, :run plays
-  Vim.defineEx('write', 'w', () => app.saveNow());
+  Vim.defineEx('write', 'w', () => { app.saveNow(); app.liveNow?.(); });
   Vim.defineEx('run', 'run', () => app.run());
 
   const tabsEl = h('div.file-tabs');
@@ -114,7 +184,7 @@ export function createCodeEditor(app) {
     vimOn ? vim() : [],     // must come first so Vim sees keys before the ordinary shortcuts
     Prec.highest(keymap.of([
       { key: 'Mod-Enter', run: () => { app.run(); return true; } },
-      { key: 'Mod-s', run: () => { app.saveNow(); return true; }, preventDefault: true },
+      { key: 'Mod-s', run: () => { app.saveNow(); app.liveNow?.(); return true; }, preventDefault: true },
     ])),
     basicSetup,
     keymap.of([indentWithTab]),
@@ -124,6 +194,7 @@ export function createCodeEditor(app) {
     syntaxHighlighting(highlight),
     theme,
     errorLineField,
+    name.endsWith('.js') ? tweakNumbers(() => app.liveNow?.()) : [],
     EditorView.lineWrapping,
     EditorView.updateListener.of((u) => {
       if (u.selectionSet || u.docChanged) showFoot();
@@ -131,7 +202,7 @@ export function createCodeEditor(app) {
       const f = fileOf(current);
       if (!f) return;
       f.code = u.state.doc.toString();
-      if (error && error.file === current) { error = null; view.dispatch({ effects: setErrorLine.of(null) }); renderTabs(); }
+      if (error && error.file === current) { error = null; view.dispatch({ effects: setErrorLine.of(null) }); renderTabs(); showFoot(); }
       app.changed('code');
     }),
   ];
@@ -181,7 +252,7 @@ export function createCodeEditor(app) {
     foot.replaceChildren(
       h('span', {}, `${current}`),
       h('span', {}, `line ${line.number}, column ${pos - line.from + 1}`),
-      error ? h('span.err', { onclick: () => showFile(error.file || 'main.js', error.line) }, `Stopped: ${error.file || ''}${error.line ? ` line ${error.line}` : ''}`) : h('span', {}, ''),
+      error ? h('span.err', { title: error.live ? `The running game keeps its old code until this is fixed. ${error.message || ''}` : error.message || '', onclick: () => showFile(error.file || 'main.js', error.line) }, `${error.live ? 'Not live yet' : 'Stopped'}: ${error.file || ''}${error.line ? ` line ${error.line}` : ''}`) : h('span', {}, ''),
       h('span', { style: { marginLeft: 'auto' } }, vimOn ? 'Run: Ctrl/⌘ + Enter or :run · Save: :w' : 'Run: Ctrl/⌘ + Enter · Find: Ctrl/⌘ + F'),
       h(`button.btn.small${vimOn ? '.on' : ''}`, { title: 'Vim keys: move and edit the way the Vim editor does (Esc for commands, i to type). Click to switch on or off.', onclick: () => setVim(!vimOn) }, vimOn ? 'VIM on' : 'VIM'),
     );
@@ -224,6 +295,18 @@ export function createCodeEditor(app) {
     get currentFile() { return current; },
     focus() { view.focus(); },
 
+    /**
+     * For "open:" links in the Guide: show `file` and select the first place `text` appears
+     * (scrolled to the middle). Returns false if the text is not in the file.
+     */
+    reveal(file, text) {
+      showFile(file);
+      const at = text ? view.state.doc.toString().indexOf(text) : -1;
+      if (at >= 0) view.dispatch({ selection: { anchor: at, head: at + text.length }, effects: EditorView.scrollIntoView(at, { y: 'center' }) });
+      view.focus();
+      return at >= 0 || !text;
+    },
+
     /** The project's file list changed (a file was added, renamed or deleted). */
     filesChanged(renamed) {
       if (renamed) {
@@ -236,6 +319,13 @@ export function createCodeEditor(app) {
       for (const n of [...states.keys()]) if (!fileOf(n)) states.delete(n);
       if (!open.length) open = ['main.js'];
       if (!fileOf(current)) { current = null; showFile(open[open.length - 1]); } else { renderTabs(); showFoot(); }
+    },
+
+    /** Live editing could not use the code as it is now: mark the line, more quietly than a crash. null clears it. */
+    setLiveError(err) {
+      if (!err && !error?.live) return;       // never wipe out a real crash report
+      this.setError(err);
+      if (error) { error.live = true; showFoot(); }
     },
 
     /** Show where the game crashed (or clear it with null). */

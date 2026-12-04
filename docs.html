@@ -6,151 +6,59 @@
 <title>Retronium Advance guide</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/guide.css">
 <link rel="stylesheet" href="css/skin.css">
 <!--
-  docs.html: reads the Markdown files in docs/ and shows them as pages.
-  The docs stay plain .md files (readable on GitHub and in any editor);
-  this page only dresses them up. docs.html?page=console-spec shows
-  docs/console-spec.md.
+  docs.html: the Guide on a page of its own.
+  The Guide's real home is the Guide tab in the workshop (src/editors/guide.js), where its
+  demos can run on the console. This page is the plain reader for everywhere else: links
+  from outside, and people who only came to play. It shares the Markdown reader
+  (src/markdown.js), the list of pages (docs/nav.json) and the look (css/guide.css).
+  docs.html?page=console-spec shows docs/console-spec.md.
 -->
-<style>
-  body { overflow: auto; display: block; }
-  .guide { display: grid; grid-template-columns: 230px minmax(0, 760px); gap: 36px; max-width: 1060px; margin: 0 auto; padding: 26px 22px 80px; }
-  .guide nav { position: sticky; top: 26px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
-  .guide nav .brand { margin-bottom: 14px; }
-  .guide nav a { color: var(--ink); text-decoration: none; padding: 5px 10px; border-radius: 6px; border-left: 3px solid transparent; }
-  .guide nav a:hover { background: var(--panel-2); }
-  .guide nav a.on { background: var(--accent-soft); border-left-color: var(--accent); font-weight: 600; }
-  .guide nav .group { font: 700 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); margin: 14px 0 3px 10px; }
-  .guide nav .open { margin-top: 18px; }
-  article { font-size: 15.5px; line-height: 1.65; }
-  article h1 { font-size: 32px; margin: 0 0 14px; line-height: 1.2; }
-  article h2 { font-size: 23px; margin: 34px 0 8px; padding-top: 10px; border-top: 1px solid var(--line); }
-  article h3 { font-size: 17px; margin: 22px 0 6px; }
-  article h3 code { font-size: 15px; color: var(--syn-function); background: none; border: 0; padding: 0; }
-  article p { margin: 0 0 12px; }
-  article a { color: var(--accent); }
-  article code { font: 13.5px var(--mono); background: var(--panel-2); border-radius: 4px; padding: 1px 5px; }
-  article pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow: auto; margin: 0 0 14px; }
-  article pre code { background: none; padding: 0; font-size: 13px; line-height: 1.55; }
-  article ul, article ol { margin: 0 0 12px; padding-left: 24px; }
-  article li { margin: 3px 0; }
-  article table { border-collapse: collapse; margin: 0 0 16px; width: 100%; font-size: 14.5px; }
-  article th, article td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
-  article th { background: var(--panel-2); font-weight: 600; }
-  article blockquote { margin: 0 0 14px; padding: 8px 14px; border-left: 3px solid var(--gold); background: color-mix(in srgb, var(--gold) 16%, transparent); border-radius: 0 6px 6px 0; }
-  article blockquote p:last-child { margin: 0; }
-  article hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
-  @media (max-width: 760px) { .guide { grid-template-columns: 1fr; } .guide nav { position: static; } }
-</style>
 </head>
-<body>
+<body class="docs-page">
 <div class="guide">
   <nav id="nav"></nav>
-  <article id="page">Loading…</article>
+  <article class="md" id="page">Loading…</article>
 </div>
 <script type="module">
-  // wear the same theme as the workshop
   import { loadSettings, applySettings } from './src/settings.js';
-  applySettings(loadSettings());
+  import { renderMarkdown, escapeHtml } from './src/markdown.js';
+  applySettings(loadSettings());     // wear the same theme as the workshop
 
-  const PAGES = [
-    ['Start here', [['getting-started', 'Getting started'], ['examples', 'The example games'], ['making-a-game', 'Making a bigger game']]],
-    ['The editors', [['code-editor', 'Code'], ['art-editor', 'Art'], ['map-editor', 'Maps'], ['music-editor', 'Music and sound effects'], ['settings', 'Themes and settings']]],
-    ['Game tutorials', [['tutorial-hello', 'Hello, Advance'], ['tutorial-firefly', 'Firefly Jar'], ['tutorial-skyline', 'Skyline Courier'], ['tutorial-orbit', 'Orbit Garden'], ['tutorial-lantern', 'Lantern Road (RPG)'], ['tutorial-hollowlight', 'Hollowlight (roguelike)'], ['hollowlight', 'Hollowlight manual']]],
-    ['Reference', [['console-spec', 'Console specification'], ['api-reference', 'API reference'], ['project-files', 'Project files']]],
-    ['Sharing', [['deploying', 'Putting it on the web']]],
-  ];
-  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-  // inline bits: `code`, **bold**, *italic*, [text](link)
-  function inline(text) {
-    const codes = [];
-    text = esc(text).replace(/`([^`]+)`/g, (_m, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
-    text = text
-      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-      .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
-      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label, href) => {
-        const md = /^(?:\.\/)?([\w-]+)\.md(#[\w-]+)?$/.exec(href);
-        if (md) href = `docs.html?page=${md[1]}${md[2] || ''}`;
-        const ext = /^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '';
-        return `<a href="${href}"${ext}>${label}</a>`;
-      });
-    return text.replace(/\u0000(\d+)\u0000/g, (_m, i) => `<code>${codes[i]}</code>`);
-  }
-  const slug = (s) => s.toLowerCase().replace(/`/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '');
-
-  // A small Markdown reader: just the parts the docs use.
-  function render(md) {
-    const lines = md.replace(/\r/g, '').split('\n');
-    let html = '', i = 0;
-    const para = [];
-    const flush = () => { if (para.length) { html += `<p>${inline(para.join(' '))}</p>`; para.length = 0; } };
-    while (i < lines.length) {
-      const line = lines[i];
-      if (/^```/.test(line)) {
-        flush();
-        const code = [];
-        i++;
-        while (i < lines.length && !/^```/.test(lines[i])) code.push(lines[i++]);
-        i++;
-        html += `<pre><code>${esc(code.join('\n'))}</code></pre>`;
-        continue;
-      }
-      const hm = /^(#{1,3})\s+(.*)$/.exec(line);
-      if (hm) { flush(); html += `<h${hm[1].length} id="${slug(hm[2])}">${inline(hm[2])}</h${hm[1].length}>`; i++; continue; }
-      if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
-        flush();
-        const ordered = /^\s*\d+\./.test(line);
-        html += ordered ? '<ol>' : '<ul>';
-        while (i < lines.length && (/^\s*([-*]|\d+\.)\s+/.test(lines[i]) || (/^\s{2,}\S/.test(lines[i]) && lines[i].trim()))) {
-          if (/^\s*([-*]|\d+\.)\s+/.test(lines[i])) html += `<li>${inline(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, ''))}`;
-          else html += ' ' + inline(lines[i].trim());
-          i++;
-          if (i >= lines.length || /^\s*([-*]|\d+\.)\s+/.test(lines[i]) || !lines[i].trim()) html += '</li>';
-        }
-        html += ordered ? '</ol>' : '</ul>';
-        continue;
-      }
-      if (/^\|/.test(line) && /^\|[\s:|-]+\|?\s*$/.test(lines[i + 1] || '')) {
-        flush();
-        const row = (l) => l.replace(/^\||\|\s*$/g, '').split('|').map((c) => c.trim());
-        html += `<table><tr>${row(line).map((c) => `<th>${inline(c)}</th>`).join('')}</tr>`;
-        i += 2;
-        while (i < lines.length && /^\|/.test(lines[i])) html += `<tr>${row(lines[i++]).map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`;
-        html += '</table>';
-        continue;
-      }
-      if (/^>\s?/.test(line)) {
-        flush();
-        const q = [];
-        while (i < lines.length && /^>\s?/.test(lines[i])) q.push(lines[i++].replace(/^>\s?/, ''));
-        html += `<blockquote><p>${inline(q.join(' '))}</p></blockquote>`;
-        continue;
-      }
-      if (/^---+\s*$/.test(line)) { flush(); html += '<hr>'; i++; continue; }
-      if (!line.trim()) { flush(); i++; continue; }
-      para.push(line.trim());
-      i++;
-    }
-    flush();
-    return html;
-  }
-
+  const article = document.getElementById('page');
   const page = new URLSearchParams(location.search).get('page') || 'getting-started';
+  const inWorkshop = `index.html#guide/${encodeURIComponent(page)}`;
+
+  // the list of pages
+  let nav = [];
+  try { nav = await (await fetch('docs/nav.json', { cache: 'no-cache' })).json(); } catch { /* the page itself still shows */ }
   document.getElementById('nav').innerHTML = '<div class="brand"><span class="brand-mark"></span>Retronium <span class="adv">Advance</span></div>'
-    + PAGES.map(([group, list]) => `<div class="group">${group}</div>` + list.map(([id, title]) => `<a href="docs.html?page=${id}" class="${id === page ? 'on' : ''}">${title}</a>`).join('')).join('')
-    + '<a class="btn primary open" href="index.html">Open the workshop</a>';
+    + `<a class="btn primary open" href="${inWorkshop}" title="Read this page beside the console, where its examples can run">Open in the workshop</a>`
+    + '<div class="hint">There the demos run on the console.</div>'
+    + nav.map((g) => `<div class="group">${escapeHtml(g.group)}</div>`
+      + g.pages.map(([id, title]) => `<a class="page${id === page ? ' on' : ''}" href="docs.html?page=${encodeURIComponent(id)}">${escapeHtml(title)}</a>`).join('')).join('');
+
+  // the page
   try {
     if (!/^[\w-]+$/.test(page)) throw new Error('bad page');
-    const res = await fetch(`docs/${page}.md`);
+    const res = await fetch(`docs/${page}.md`, { cache: 'no-cache' });
     if (!res.ok) throw new Error('missing');
     const md = await res.text();
-    document.getElementById('page').innerHTML = render(md);
+    article.innerHTML = renderMarkdown(md);
+    // demos cannot run here (there is no console on this page): say where they can
+    for (const demo of article.querySelectorAll('.md-demo')) {
+      demo.insertAdjacentHTML('beforeend', `<a class="demo-go" href="${inWorkshop}">▶ ${demo.dataset.title ? escapeHtml(demo.dataset.title) + ': run' : 'Run'} and change this in the workshop</a>`);
+    }
+    // a build-along lesson needs the console too: its place holds a note and the way in
+    for (const build of article.querySelectorAll('.md-build')) {
+      build.insertAdjacentHTML('beforeend', `<a class="btn primary build-go" href="${inWorkshop}">▶ Do this lesson in the workshop</a>`);
+    }
     document.title = (/^#\s+(.*)$/m.exec(md)?.[1] || 'Guide') + ' · Retronium Advance';
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   } catch {
-    document.getElementById('page').innerHTML = '<h1>Page not found</h1><p>Pick a page from the list.</p>';
+    article.innerHTML = '<h1>Page not found</h1><p>Pick a page from the list.</p>';
   }
 </script>
 </body>

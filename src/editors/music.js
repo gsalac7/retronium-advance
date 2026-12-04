@@ -183,8 +183,8 @@ export function createMusicEditor(app) {
   const top = h('div.mu-top', {},
     h('div.seg', {}, pageBtn.song, pageBtn.inst),
     h('span.grow'),
-    h('button.btn.small.quiet', { title: 'Undo (Ctrl/⌘ Z)', onclick: () => api.undo() }, '↶ Undo'),
-    h('button.btn.small.quiet', { title: 'Redo (Ctrl/⌘ Shift Z)', onclick: () => api.redo() }, '↷ Redo'));
+    h('button.btn.small.quiet', { title: 'Undo (Ctrl/⌘ Z)', onclick: () => api.undo() }, h('i.ico.i-undo'), 'Undo'),
+    h('button.btn.small.quiet', { title: 'Redo (Ctrl/⌘ Shift Z)', onclick: () => api.redo() }, h('i.ico.i-redo'), 'Redo'));
 
   // ---------- song bar ----------
 

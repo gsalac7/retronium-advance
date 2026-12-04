@@ -24,6 +24,7 @@ export function startPlayer({ canvas, json, touch = null, onError = null }) {
     gfx, input, sound,
     onError: (e) => { console.error(`${e.file || 'main.js'}${e.line ? ':' + e.line : ''} ${e.message}`); onError?.(e); },
     onLog: (t) => console.log(t),
+    live: false,      // a finished game: files run exactly as written, no live editing
   });
   // browsers only allow sound after the first key press or tap
   const wake = () => sound._ensure();

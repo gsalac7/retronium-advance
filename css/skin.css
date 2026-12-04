@@ -17,6 +17,15 @@
   --edge: color-mix(in srgb, #000 55%, var(--paper));        /* dark outer edge */
 }
 :root[data-base='light'] { --edge: color-mix(in srgb, var(--ink) 70%, var(--paper)); --rim: rgba(255, 255, 255, 0.7); }
+:root {
+  /* the bright line just inside the frame of a window that floats (a dialog, a menu, a message) */
+  --win-line: color-mix(in srgb, var(--ink) 72%, var(--panel));
+  /* a title strip: solid at the left, then a checker, then the plain panel: a three-step dither */
+  --strip:
+    linear-gradient(90deg, var(--panel-3) 0 46%, transparent 46% 76%, var(--panel-2) 76%),
+    repeating-conic-gradient(var(--panel-3) 0 25%, var(--panel-2) 0 50%) 0 0 / 4px 4px;
+}
+:root[data-base='light'] { --win-line: color-mix(in srgb, var(--accent) 62%, var(--panel)); }
 
 /* ---------- pixel lettering ---------- */
 
@@ -32,12 +41,27 @@
 }
 :root[data-skin='pixel'] :is(.brand, .dialog h2, .screen-idle .big) { font-family: var(--display); letter-spacing: 0; }
 :root[data-skin='pixel'] .brand { font-size: 13px; font-weight: 400; text-shadow: 2px 2px 0 var(--edge); }
-:root[data-skin='pixel'] .brand .adv { font-style: normal; font-size: 9px; }
-:root[data-skin='pixel'] .dialog h2 { font-size: 13px; line-height: 1.6; font-weight: 400; color: var(--accent); }
+:root[data-skin='pixel'][data-base='light'] .brand { text-shadow: 2px 2px 0 var(--panel-3); }
+:root[data-skin='pixel'] .brand .adv { font-style: normal; font-size: 9px; margin-left: 0; text-shadow: none; }
+:root[data-skin='pixel'] .device .brand { text-shadow: none; }
+/* a dialog's title is a strip across the top of its window */
+:root[data-skin='pixel'] .dialog h2 {
+  font-size: 12px; line-height: 1.6; font-weight: 400; color: var(--accent);
+  margin: -16px -18px 14px; padding: 10px 14px 8px; background: var(--strip);
+  border-bottom: 2px solid var(--edge); box-shadow: 0 2px 0 var(--rim); border-radius: 2px 2px 0 0;
+}
 :root[data-skin='pixel'] :is(.card > h3, .section-title, .project h3, .ref-group, .guide nav .group) {
   font-family: var(--display); font-size: 8px; font-weight: 400; letter-spacing: 0; color: var(--accent);
 }
-:root[data-skin='pixel'] .tabs button { font: 400 9px var(--display); padding: 9px 13px 8px; text-transform: uppercase; }
+:root[data-skin='pixel'] .tabs button { font: 400 9px var(--display); padding: 7px 13px 6px 10px; text-transform: uppercase; }
+@container workbench (max-width: 640px) { :root[data-skin='pixel'] .tabs button { padding: 9px 11px 8px; } }
+@container workbench (max-width: 500px) { :root[data-skin='pixel'] .tabs button { padding: 9px 7px 8px; font-size: 8px; } }
+/* pixel lettering is for titles: controls that sit inside a title keep the plain font */
+:root[data-skin='pixel'] :is(.card > h3, .section-title) :is(.btn, .seg, .seg button, select, input) { font-family: var(--ui-font, var(--sans)); text-transform: none; color: var(--ink); }
+:root[data-skin='pixel'] :is(.card > h3, .section-title) :is(.btn.primary, .btn.on, .seg button.on) { color: var(--accent-ink); }
+:root[data-skin='pixel'] :is(.art-blocktitle, .mu-notename) { font: 400 10px/1.6 var(--display); color: var(--accent); }
+:root[data-skin='pixel'] .mu-block b { font: 400 10px var(--display); }
+:root[data-skin='pixel'] :is(.mi-name, .sx-name) { font-family: var(--ui-font, var(--sans)); }
 :root[data-skin='pixel'] .project-name { font-family: var(--ui-font, var(--sans)); }
 :root[data-skin='pixel'] .shelf .card b { font: 400 10px/1.6 var(--display); color: var(--accent); }
 
@@ -55,10 +79,53 @@
   box-shadow: inset 0 0 0 1px var(--rim), var(--shadow);
 }
 :root[data-skin='pixel'] .console-body { background: var(--panel); }
-:root[data-skin='pixel'] .dialog { box-shadow: inset 0 0 0 2px var(--rim), 6px 6px 0 rgba(0, 0, 0, 0.4); border-radius: 6px; }
+/* Windows that float over the page get the full frame: dark edge, bright line, dark line, hard shadow. */
+:root[data-skin='pixel'] :is(.dialog, .menu-list, .toast, .ed-map .settings) {
+  border: 2px solid var(--edge); border-radius: 6px;
+  box-shadow: inset 0 0 0 2px var(--win-line), inset 0 0 0 3px color-mix(in srgb, var(--edge) 45%, transparent), 5px 5px 0 rgba(0, 0, 0, 0.35);
+}
+:root[data-skin='pixel'] .menu-list { padding: 7px; }
+/* a menu has a pointer, like the hand in a game's menu */
+:root[data-skin='pixel'] .menu-list button { position: relative; padding-left: 28px; border-radius: 3px; }
+:root[data-skin='pixel'] .menu-list button::before {
+  content: ''; position: absolute; left: 6px; top: 8px; width: 16px; height: 16px; background: var(--accent); opacity: 0;
+  -webkit-mask: var(--i-run) center / 16px 16px no-repeat; mask: var(--i-run) center / 16px 16px no-repeat;
+}
+:root[data-skin='pixel'] .menu-list button:is(:hover, :focus-visible)::before { opacity: 1; }
+:root[data-skin='pixel'] .menu-list hr { border-top: 2px solid var(--edge); box-shadow: 0 1px 0 var(--rim); margin: 5px 4px; }
+
+/* they open the way a game's menu does: unfolding in a few quick steps (css/app.css switches all movement off
+   for people who ask for less of it) */
+@keyframes win-open { from { transform: scaleY(0.25); opacity: 0.5; } }
+:root[data-skin='pixel'] .dialog { animation: win-open 0.14s steps(4, end); }
+:root[data-skin='pixel'] .menu-list { animation: win-open 0.1s steps(3, end); transform-origin: 50% 0; }
+:root[data-skin='pixel'] .toast { animation: rise-in 0.16s steps(4, end); }
+
+/* title strips: the heading of a card, and of each part of the project list */
+:root[data-skin='pixel'] .card > h3 {
+  margin: 1px 1px 6px; padding: 7px 9px 6px; background: var(--strip); border-bottom: 2px solid var(--edge); border-radius: 2px 2px 0 0;
+}
+:root[data-skin='pixel'] .project h3 {
+  margin-top: 8px; padding: 7px 8px 6px 12px; background: var(--strip);
+  border-top: 1px solid var(--line); border-bottom: 2px solid var(--edge);
+}
+:root[data-skin='pixel'] .project h3:first-child { margin-top: 0; border-top: 0; }
+:root[data-skin='pixel'] .project h3 + * { margin-top: 3px; }
 :root[data-skin='pixel'] .tabs { border-bottom: 2px solid var(--edge); }
 :root[data-skin='pixel'] .tabs button { border-width: 2px 2px 0; border-radius: 5px 5px 0 0; top: 2px; }
 :root[data-skin='pixel'] .tabs button.on { border-color: var(--edge); box-shadow: inset 0 2px 0 var(--rim); }
+/* the panel under the screen is a window too, and Output / Controls / Reference are its tabs */
+:root[data-skin='pixel'] .console-tabs { position: relative; z-index: 1; margin-bottom: -2px; }
+:root[data-skin='pixel'] .console-tabs button {
+  font: 400 8px var(--display); text-transform: uppercase; padding: 8px 10px 7px;
+  border: 2px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0;
+}
+:root[data-skin='pixel'] .console-tabs button.on { background: var(--panel); border-color: var(--edge); box-shadow: inset 0 2px 0 var(--rim); }
+:root[data-skin='pixel'] .console-tabs .count { font-family: var(--ui-font, var(--sans)); border-radius: 3px; }
+:root[data-skin='pixel'] .console-body { border-radius: 0 5px 5px 5px; }
+:root[data-skin='pixel'] .file-tabs { border-bottom: 2px solid var(--edge); }
+:root[data-skin='pixel'] .file-tabs .ftab { border-width: 2px 2px 0; border-radius: 4px 4px 0 0; }
+:root[data-skin='pixel'] .file-tabs .ftab.on { border-color: var(--edge); box-shadow: inset 0 2px 0 var(--rim); }
 
 /* ---------- buttons you can see are raised ---------- */
 
@@ -73,6 +140,10 @@
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, #fff), var(--accent)); color: var(--accent-ink);
 }
 :root[data-skin='pixel'] .btn.primary:hover { background: var(--accent); }
+:root[data-skin='pixel'] :is(.btn, .tool):disabled { box-shadow: inset 0 1px 0 var(--rim), 0 1px 0 var(--edge); }
+:root[data-skin='pixel'] .device-bar .bar-group .btn { border-radius: 0; margin-left: -2px; }
+:root[data-skin='pixel'] .device-bar .bar-group .btn:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+:root[data-skin='pixel'] .device-bar .bar-group .btn:last-child { border-radius: 0 4px 4px 0; }
 :root[data-skin='pixel'] .btn.quiet { border-color: transparent; background: transparent; box-shadow: none; }
 :root[data-skin='pixel'] .btn.quiet:hover { background: var(--panel-3); }
 :root[data-skin='pixel'] .seg { overflow: hidden; }
@@ -80,7 +151,16 @@
 :root[data-skin='pixel'] .seg button.on { background: var(--accent); color: var(--accent-ink); }
 :root[data-skin='pixel'] :is(.field input, .field select, input.text, select.text, .project-name:focus) { border-width: 2px; border-color: var(--edge); border-radius: 3px; }
 :root[data-skin='pixel'] :is(.list .item.on, .project .item.on) { box-shadow: inset 0 0 0 1px var(--rim); }
-:root[data-skin='pixel'] .toast { border-radius: 4px; border: 2px solid var(--edge); box-shadow: var(--shadow); }
+/* a message is a small window; its bright line says what kind of news it is */
+:root[data-skin='pixel'] .toast { background: linear-gradient(180deg, var(--panel-2), var(--panel)); color: var(--ink); padding: 9px 16px; }
+:root[data-skin='pixel'] .toast.good { --win-line: var(--good); }
+:root[data-skin='pixel'] .toast.bad { --win-line: var(--danger); }
+:root[data-skin='pixel'] input[type='range'] { height: 14px; border: 2px solid var(--edge); border-radius: 3px; box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.18); }
+:root[data-skin='pixel'] input[type='range']::-webkit-slider-thumb { width: 6px; border-radius: 0; border: 0; box-shadow: calc(-100vw - 6px) 0 0 100vw var(--accent); }
+:root[data-skin='pixel'] input[type='range']::-moz-range-thumb { width: 6px; border-radius: 0; border: 0; }
+:root[data-skin='pixel'] input[type='checkbox'] { border: 2px solid var(--edge); border-radius: 3px; }
+:root[data-skin='pixel'] .screen-idle .big { font-size: 11px; line-height: 1.8; }
+:root[data-skin='pixel'] .shelf .card:hover { box-shadow: inset 0 0 0 1px var(--rim), 5px 5px 0 rgba(0, 0, 0, 0.3); }
 :root[data-skin='pixel'] .tag { border-radius: 3px; }
 :root[data-skin='pixel'] kbd { border-radius: 3px; border-color: var(--edge); }
 :root[data-skin='pixel'] .well { border: 2px solid var(--edge); border-radius: 4px; }
@@ -125,6 +205,9 @@ body { font-family: var(--ui-font, var(--sans)); font-size: calc(14px * var(--ui
 
 .awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
 .award { display: flex; gap: 10px; align-items: center; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; opacity: 0.55; }
+:root[data-skin='pixel'] .award { border-radius: 4px; }
+:root[data-skin='pixel'] .award.got { border: 2px solid var(--edge); box-shadow: inset 0 0 0 1px var(--gold); padding: 6px 8px; }
+:root[data-skin='pixel'] .award-icon { border-radius: 3px; }
 .award.got { opacity: 1; border-color: var(--gold); background: color-mix(in srgb, var(--gold) 12%, transparent); }
 .award-icon { width: 30px; height: 30px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 17px; background: var(--panel-3); border-radius: 5px; }
 .award.got .award-icon { background: var(--gold); color: #2a1c05; }

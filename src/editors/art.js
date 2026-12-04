@@ -35,20 +35,12 @@ const MAX_BLOCK = 8;         // a sprite is at most 8x8 tiles
 const MAX_FRAMES = 64;       // per animation (the project format's limit)
 const CHECK_A = '#2b2530', CHECK_B = '#352e3b';   // the "see-through" checker (matches --canvas)
 
-// Small line drawings for the tool buttons (24x24, drawn with the .tool svg style).
-const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+// Pictures for the tool buttons: the shared pixel icons (css/app.css, .ico).
+const ico = (name) => `<i class="ico i-${name}" aria-hidden="true"></i>`;
 const ICON = {
-  pencil: svg('<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>'),
-  eraser: svg('<path d="M4 15l8-9 7 6-6 7H8z"/><path d="M9 10l6 6"/><path d="M4 20h16"/>'),
-  line: svg('<path d="M5 19L19 5"/>'),
-  rect: svg('<rect x="4" y="6" width="16" height="12"/>'),
-  ellipse: svg('<ellipse cx="12" cy="12" rx="8" ry="6"/>'),
-  fill: svg('<path d="M4 13l7-7 7 7-6 6a1.4 1.4 0 0 1-2 0z"/><path d="M11 6V3"/><path d="M20 16c0 0 1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3z"/>'),
-  picker: svg('<path d="M15 5l4 4-2.5 2.5-4-4z"/><path d="M13 8l-8 8v3h3l8-8"/>'),
-  select: svg('<rect x="4" y="5" width="16" height="14" stroke-dasharray="3 3"/>'),
-  flipH: svg('<path d="M12 3v18" stroke-dasharray="2 3"/><path d="M9 8l-5 4 5 4z"/><path d="M15 8l5 4-5 4z"/>'),
-  flipV: svg('<path d="M3 12h18" stroke-dasharray="2 3"/><path d="M8 9l4-5 4 5z"/><path d="M8 15l4 5 4-5z"/>'),
-  rotate: svg('<path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M19 4v4h-4"/>'),
+  pencil: ico('pencil'), eraser: ico('eraser'), line: ico('line'), rect: ico('rect'), ellipse: ico('ellipse'), fill: ico('fill'),
+  picker: ico('picker'), select: ico('select'), flipH: ico('flip-h'), flipV: ico('flip-v'), rotate: ico('rotate'),
+  left: ico('left'), up: ico('up'), down: ico('down'), right: ico('right'),
 };
 
 const TOOLS = [
@@ -154,9 +146,10 @@ export function createArtEditor(app) {
     h('button.tool', { title: 'Flip top to bottom (V)', 'aria-label': 'Flip top to bottom', innerHTML: ICON.flipV, onclick: () => transform('flipV') }),
     rotateBtn,
     h('span'),
-    [['←', -1, 0, 'left'], ['↑', 0, -1, 'up'], ['↓', 0, 1, 'down'], ['→', 1, 0, 'right']].map(([glyph, dx, dy, word]) => h('button.tool', {
+    [[-1, 0, 'left'], [0, -1, 'up'], [0, 1, 'down'], [1, 0, 'right']].map(([dx, dy, word]) => h('button.tool', {
       title: `Nudge one pixel ${word} (arrow key). The whole block wraps around; a selection just moves.`, 'aria-label': `Nudge ${word}`, onclick: () => nudge(dx, dy),
-    }, glyph)));
+      innerHTML: ICON[word],
+    })));
 
   // ----- left column: colours -----
   const slotButtons = Array.from({ length: 16 }, (_, i) => h('button.art-slot', { onclick: () => setSlot(i), 'aria-label': `Colour slot ${i}` }));

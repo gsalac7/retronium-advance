@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "retronium-advance", "runtimeExecutable": "node", "runtimeArgs": ["serve.js", "8378"], "port": 8378 }
+  ]
+}

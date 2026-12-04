@@ -57,12 +57,13 @@ function draw() {
 
 ## Documentation
 
-Open **Guide** in the app, or read the Markdown directly:
+Open the **Guide** tab in the app (it sits beside the console, and its demos run on the game screen), or read the Markdown directly:
 
 - [Getting started](docs/getting-started.md)
 - [The example games](docs/examples.md)
 - [Themes and settings](docs/settings.md)
 - [Making a bigger game](docs/making-a-game.md) (how to organise an RPG)
+- [Game design](docs/design-index.md): how games work, with runnable demos. [The loop](docs/design-loop.md) · Maths ([moving and aiming](docs/design-math.md), [blending, chance and grids](docs/design-numbers.md)) · [Physics](docs/design-physics.md) · [The jump](docs/design-jump.md) · Collisions ([did they touch?](docs/design-collisions.md), [walls and floors](docs/design-walls.md)) · [Game feel](docs/design-feel.md) · [The camera](docs/design-camera.md) · [Enemies](docs/design-brains.md) · [Sight, paths and crowds](docs/design-paths.md) · [Worlds](docs/design-worlds.md)
 - Editors: [Code](docs/code-editor.md) · [Art](docs/art-editor.md) · [Maps](docs/map-editor.md) · [Music and sound effects](docs/music-editor.md)
 - [Console specification](docs/console-spec.md) · [API reference](docs/api-reference.md) · [Project files](docs/project-files.md)
 - [Putting it on the web](docs/deploying.md)
@@ -79,7 +80,7 @@ See [docs/deploying.md](docs/deploying.md).
 ## Working on the console itself
 
 ```sh
-npm test        # console core, export bundle, and every example played for 20 seconds, all without a browser
+npm test        # console core, export bundle, every example played for 20 seconds, live editing, and every Guide demo and build-along step, all without a browser
 npm run docs    # regenerate docs/api-reference.md
 npm run games   # save the example games into games/ for play.html
 ```
@@ -90,7 +91,7 @@ No dependencies are needed to run or test it (Node 18+ for the tests and the lit
 ## Where things are
 
 ```
-index.html, play.html, docs.html   the workshop, the bare player, the guide
+index.html, play.html, docs.html   the workshop, the bare player, the guide on a page of its own
 css/                               the shared look + one file per editor
 src/console/                       the "hardware": graphics, sound, input, game loop, multi-file loader
 src/editors/                       one file per editor tab

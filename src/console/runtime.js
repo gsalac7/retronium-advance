@@ -12,6 +12,10 @@
 //  4. Scenes: scene(title) hands the loop to an object with its own
 //     init/update/draw (a title screen, a level, a battle).
 //     Your global update/draw (if you have them) still run first.
+//  5. Live editing: swapCode() loads changed code files into the running
+//     game and syncAssets() copies changed art, maps and colours in,
+//     both without starting over. (Sound data is shared with the
+//     editors, so it is always live.)
 // =====================================================================
 
 import { explainError } from '../help/errors.js';
@@ -57,8 +61,10 @@ const storage = {
 };
 
 export class Runtime {
-  constructor({ gfx, input, sound, onError = () => {}, onLog = () => {}, onState = () => {} }) {
-    Object.assign(this, { gfx, input, sound, onError, onLog, onState });
+  // live: false runs files exactly as written, with no live editing (exported games, play.html).
+  // onLive(result) hears about a swap that had to be undone a moment later (see _undoSwap).
+  constructor({ gfx, input, sound, onError = () => {}, onLog = () => {}, onState = () => {}, onLive = () => {}, live = true }) {
+    Object.assign(this, { gfx, input, sound, onError, onLog, onState, onLive, live });
     this.running = false;
     this.frame = 0;
     this._tick = this._tick.bind(this);
@@ -79,7 +85,12 @@ export class Runtime {
   boot(cart) {
     this.stop();
     this.ram = cartToRam(cart);
-    this.files = cart.files;
+    this.cart = cart;          // which project is in the slot (the workshop checks this before live edits)
+    this.project = null;
+    this._undo = null;
+    // For live editing: a second copy of the art and maps as they were in the project, so
+    // syncAssets() can tell what YOU changed from what the game changed (mset, sset).
+    this.rom = this.live ? { tiles: this.ram.tiles.slice(), tilePal: this.ram.tilePal.slice(), flags: this.ram.flags.slice(), maps: cartToRam(cart).maps } : null;
     this.animByName = new Map(this.ram.anims.map((a) => [a.name, a]));
     this.gfx.ram = this.ram;
     this.gfx.reset();
@@ -97,8 +108,12 @@ export class Runtime {
     this.input.reset();
 
     try {
-      this.fns = compileProject(cart.files, this._api()).run('main.js');
+      this.project = compileProject(cart.files, this._api(), { live: this.live });
+      this._loading = true;
+      this.fns = this.project.run('main.js');
+      this._loading = false;
     } catch (e) {
+      this._loading = false;
       this.fns = null;
       this._fail(e);
       return false;
@@ -131,6 +146,98 @@ export class Runtime {
     if (!this._update()) return false;
     if (!this._draw()) return false;
     this.gfx.present();
+    return true;
+  }
+
+  /** Draw the current frame again without moving the game on (after a live edit while paused). */
+  redraw() {
+    if (!this.running) return false;
+    if (!this._draw()) return false;
+    this.gfx.present();
+    return true;
+  }
+
+  // ---- live editing ----
+
+  /**
+   * Change the code of the running game. `files` maps file name -> new text, as an object or a Map;
+   * give only the files that changed, or all of them (null as the text means "deleted").
+   * The changed files, and the files that import them, load again; the game keeps its values by
+   * the rules in hot-reload.js. init() is NOT run again; the scene, music, camera, palettes,
+   * tweens and frame count stay as they are.
+   * Returns { ok: true, reloaded: [file names] } or { ok: false, error: { message, file, line, hint } }.
+   * On an error the old code keeps running: a half-typed line never stops the game.
+   *
+   * A mistake that only shows when the code RUNS (a misspelt name inside update) cannot be seen
+   * here. So for the next two seconds of play, if the game crashes, the swap is undone instead
+   * (_undoSwap) and onLive() is told why.
+   */
+  swapCode(files) {
+    if (!this.running || !this.project || !this.fns) return { ok: false, notRunning: true, error: { message: 'The game is not running.', file: null, line: null, hint: 'Press Run to start it.' } };
+    const changes = files instanceof Map ? new Map(files) : new Map(Object.entries(files || {}));
+    const before = new Map();
+    for (const name of changes.keys()) before.set(name, this.project.source(name) ?? null);
+    let r;
+    try {
+      r = this._swap(changes);
+    } catch (e) {
+      return { ok: false, error: this._describe(e, (name) => (changes.has(name) ? changes.get(name) : this.project.source(name))) };
+    }
+    if (r.reloaded.length) this._undo = { before, tried: changes, until: this.frame + 120 };
+    return { ok: true, reloaded: r.reloaded };
+  }
+
+  _swap(changes) {
+    this._loading = true;       // scene(), music() and say() at the top of a file must not restart things
+    let r;
+    try { r = this.project.swap(changes); } finally { this._loading = false; }
+    if (r.fns) this.fns = r.fns;
+    // a scene object that was made anew (rather than kept): carry on in the new one
+    if (r.replaced.has(this.current)) this.current = r.replaced.get(this.current);
+    if (this.sceneFade && r.replaced.has(this.sceneFade.next)) this.sceneFade.next = r.replaced.get(this.sceneFade.next);
+    return r;
+  }
+
+  // The game crashed just after a live edit: go back to the code from before and carry on.
+  _undoSwap(e) {
+    const u = this._undo;
+    if (!u || this.frame > u.until || this._loading) return false;
+    this._undo = null;
+    const error = this._describe(e, (name) => (u.tried.has(name) ? u.tried.get(name) : this.project.source(name)));
+    try { this._swap(u.before); } catch { return false; }
+    this.onLive({ ok: false, undone: true, error });
+    return true;
+  }
+
+  /**
+   * Copy what changed in the Art and Maps tabs into the running game. Only the pixels, colours
+   * and map cells that are different from the project as it was are copied, so a door the game
+   * opened with mset() stays open and a setpal() nightfall stays dark.
+   */
+  syncAssets(cart = this.cart) {
+    const ram = this.ram, rom = this.rom;
+    if (!ram || !rom || !cart) return false;
+    const copy = (src, was, now) => { for (let i = 0; i < src.length; i++) if (src[i] !== was[i]) { was[i] = src[i]; now[i] = src[i]; } };
+    copy(cart.colors, ram.romColors, ram.colors);
+    copy(cart.tiles, rom.tiles, ram.tiles);
+    copy(cart.tilePal, rom.tilePal, ram.tilePal);
+    copy(cart.flags, rom.flags, ram.flags);
+    cart.maps.forEach((m, i) => {
+      const was = rom.maps[i], now = ram.maps[i];
+      if (!was || !now || was.w !== m.w || was.h !== m.h || was.layers.length !== m.layers.length) {
+        // a new map, or one that changed size: take it whole
+        rom.maps[i] = { name: m.name, w: m.w, h: m.h, layers: m.layers.map((l) => l.slice()) };
+        ram.maps[i] = { name: m.name, w: m.w, h: m.h, layers: m.layers.map((l) => l.slice()) };
+        return;
+      }
+      was.name = now.name = m.name;
+      m.layers.forEach((l, k) => copy(l, was.layers[k], now.layers[k]));
+    });
+    rom.maps.length = ram.maps.length = cart.maps.length;
+    ram.anims = cart.anims.map((a) => ({ ...a, frames: a.frames.slice() }));
+    this.animByName = new Map(ram.anims.map((a) => [a.name, a]));
+    // sound data is shared with the editors already; this only matters if a whole list was replaced
+    ram.instruments = cart.instruments; ram.patterns = cart.patterns; ram.songs = cart.songs; ram.sfx = cart.sfx;
     return true;
   }
 
@@ -225,6 +332,7 @@ export class Runtime {
       fn.call(self);
       return true;
     } catch (e) {
+      if (this._undoSwap(e)) return true;    // a live edit went wrong: the old code is back, carry on
       this._fail(e);
       return false;
     }
@@ -279,13 +387,18 @@ export class Runtime {
 
   _fail(e) {
     this.stop();
-    const message = `${e?.name || 'Error'}: ${e?.message ?? e}`;
-    const { file, line } = errorPlace(e);
-    const source = this.files?.find((f) => f.name === (file || 'main.js'))?.code || '';
-    // a plain-English explanation, e.g. "Did you mean player?"
-    const hint = explainError(message, source, Object.keys(this._apiNames || {}));
+    const { message, file, line, hint } = this._describe(e);
     this.onError({ message, file, line, hint });
     this._drawError(message, file, line, hint);
+  }
+
+  // An error as { message, file, line, hint }. `sourceOf(name)` gives a file's text, for the hint.
+  _describe(e, sourceOf = (name) => this.project?.source(name) ?? this.cart?.files?.find((f) => f.name === name)?.code) {
+    const message = `${e?.name || 'Error'}: ${e?.message ?? e}`;
+    const { file, line } = errorPlace(e);
+    // a plain-English explanation, e.g. "Did you mean player?"
+    const hint = explainError(message, sourceOf(file || 'main.js') || '', Object.keys(this._apiNames || {}));
+    return { message, file, line, hint };
   }
 
   _drawError(message, file, line, hint) {
@@ -329,7 +442,7 @@ export class Runtime {
       return a.loop === false ? Math.min(a.frames.length - 1, i) : i % a.frames.length;
     };
     Object.assign(api, {
-      scene: (obj, how) => this._scene(obj, how),
+      scene: (obj, how) => (this._loading && this.running && obj !== undefined ? obj : this._scene(obj, how)),   // (not while a live edit loads)
 
       // ---- animations made in the ART tab ----
       // aspr("hero walk", x, y, { flipX }) draws the right frame for this moment
@@ -356,6 +469,7 @@ export class Runtime {
       quiet: (ch) => snd.quiet?.(ch),
       // music(n) or music("town") plays a song from the MUSIC tab; music() stops it
       music: (n = -1) => {
+        if (this._loading && this.running) return;                 // a live edit is loading: the music plays on
         if (n === null || n === -1) { this.musicNow = -1; return snd.stopMusic?.(); }
         const i = byName(this.ram.songs, n, 'music');
         if (!this.ram.songs[i]) throw new Error(`music(${n}): songs are numbered 0 to ${this.ram.songs.length - 1}`);
@@ -421,7 +535,7 @@ export class Runtime {
 
       ...collisionApi(g),
       // say("Hi!") opens a text box; talking() is true while one is showing
-      say: (text, opts) => this.dialog.say(text, opts),
+      say: (text, opts) => (this._loading && this.running ? undefined : this.dialog.say(text, opts)),
       talking: () => this.dialog.open,
 
       // ---- colour, time, maths ----

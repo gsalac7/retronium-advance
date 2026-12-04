@@ -1,5 +1,8 @@
 # Music and sound effects
 
+> New to this? There are two hands-on tutorials that go step by step: [Write your first tune](tutorial-music.md)
+> and [Make sound effects that feel right](tutorial-sfx.md).
+
 The console has a small sound chip with **8 channels**, and two tabs for filling it with noise: **Music**, for
 songs, and **Sound effects**, for the coins, jumps and thuds. You do not need to read music or know any theory.
 You click notes into a grid, press play, and keep what sounds good.

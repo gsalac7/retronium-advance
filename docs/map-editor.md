@@ -1,5 +1,7 @@
 # The Maps tab
 
+> New to this? There is a hands-on tutorial that goes step by step: [Build a level](tutorial-maps.md).
+
 A map is a grid of cells, and each cell shows one 8 × 8 tile from the tile sheet you drew in the
 [Art tab](art-editor.md). The Maps tab is where you paint rooms, towns and whole worlds with those tiles,
 a bit like rubber-stamping onto squared paper. This page covers the screen, each tool, layers, and how your

@@ -21,6 +21,7 @@ import { createArtEditor } from './editors/art.js';
 import { createMapEditor } from './editors/map.js';
 import { createMusicEditor } from './editors/music.js';
 import { createSfxEditor } from './editors/sfx.js';
+import { createGuideEditor } from './editors/guide.js';
 import { EXAMPLES } from './examples/index.js';
 import { exportHtml } from './export.js';
 import { API_DOCS, API_GROUPS, signature } from './help/api-docs.js';
@@ -59,7 +60,9 @@ const runtime = new Runtime({
   gfx, input, sound,
   onError: (e) => { hadCrash = true; problems = [e]; editors.code.setError(e); setPane('output'); renderProject(); },
   onLog: (text) => { logs.push(text); if (logs.length > 300) logs.shift(); if (pane === 'output') renderPane(); },
+  onLive: (r) => liveResult(r),
   onState: (on) => {
+    liveState(on);
     $('#btn-stop').disabled = !on;
     $('#btn-pause').disabled = !on;
     $('#btn-step').disabled = true;
@@ -179,6 +182,7 @@ const app = {
       if (what === 'art' && cart.anims.length > animsAtLoad) awards.unlock('first-anim');
     }
     if (what !== 'code' || app._filesDirty) scheduleProjectRender();
+    liveChanged(what);
   },
   open(tab, ref) { openTab(tab, ref); },
   run,
@@ -192,6 +196,7 @@ const editors = {
   maps: createMapEditor(app),
   music: createMusicEditor(app),
   sfx: createSfxEditor(app),
+  guide: createGuideEditor(app),   // the manual: not part of the project, but it lives in the same row of tabs
 };
 for (const [name, ed] of Object.entries(editors)) {
   ed.el.hidden = true;
@@ -361,6 +366,95 @@ function stop() {
   runtime.stop();
   showIdle(true);
 }
+
+// ---------- live editing: changes reach the running game without starting it over ----------
+//
+// Code is swapped in a moment after you stop typing; the game keeps its values (the rules are in
+// src/console/hot-reload.js). Art, colours and maps are copied in as you draw. Sound data is
+// shared with the console already. Only your own project is live, never a Guide demo.
+// Run (Ctrl/⌘ + Enter) still starts the game from the beginning.
+
+let live = true;
+try { live = localStorage.getItem('rna.live') !== 'off'; } catch { /* no storage: stays on */ }
+let liveTimer = null, liveFlash = null, liveError = null, liveArtQueued = false;
+const liveOn = () => live && runtime.running && runtime.cart === cart;
+
+function liveShow(text = '', kind = '', title = '') {
+  const el = $('#live-status');
+  el.textContent = text;
+  el.className = `live-status ${kind}`;
+  el.title = title;
+}
+function liveIdle() {
+  const b = $('#btn-live');
+  b.classList.toggle('on', live);
+  b.setAttribute('aria-pressed', String(live));
+  if (liveError && liveOn()) return;
+  liveShow(liveOn() ? 'live' : '', '', liveOn() ? 'Changes you make show up in the running game.' : '');
+}
+/** The game started or stopped. While it runs, the Run button under the screen says Restart. */
+function liveState(on) {
+  clearTimeout(liveTimer);
+  if (liveError) { liveError = null; editors.code.setLiveError(null); }
+  const b = $('#btn-run2');
+  b.textContent = on ? 'Restart' : 'Run';      // css/app.css draws the picture beside the word
+  b.classList.toggle('restart', on);
+  b.title = on ? 'Start the game again from the beginning (Ctrl/⌘ + Enter). Use it when a live edit leaves things in an odd state.' : 'Run the game (Ctrl/⌘ + Enter)';
+  queueMicrotask(liveIdle);      // (the console flips "running" just after telling us)
+}
+/** Something was edited: app.changed() calls this. */
+function liveChanged(what) {
+  if (loadingCart || !liveOn()) return;
+  if (what === 'code') { clearTimeout(liveTimer); liveTimer = setTimeout(liveNow, 300); return; }
+  if (liveArtQueued) return;
+  liveArtQueued = true;          // a brush stroke reports many changes: copy them in one go
+  setTimeout(() => {
+    liveArtQueued = false;
+    if (!liveOn()) return;
+    runtime.syncAssets(cart);
+    if (runtime.paused) runtime.redraw();
+  }, 30);
+}
+/** Put the code as it is right now into the running game (after a pause in typing, on save, on :w). */
+function liveNow() {
+  clearTimeout(liveTimer);
+  if (!liveOn() || !runtime.project) return;
+  const files = {};
+  for (const name of runtime.project.names()) files[name] = null;      // a file that was deleted
+  for (const f of cart.files) files[f.name] = f.code;
+  liveResult(runtime.swapCode(files));
+}
+function liveResult(r) {
+  if (!r || r.notRunning) return;
+  if (r.ok) {
+    if (liveError) { liveError = null; editors.code.setLiveError(null); }
+    if (!r.reloaded?.length) return liveIdle();
+    awards.unlock('live-edit');
+    if (runtime.paused) runtime.redraw();
+    liveShow('updated', 'good', 'The running game has your change.');
+    clearTimeout(liveFlash);
+    liveFlash = setTimeout(liveIdle, 1200);
+    return;
+  }
+  // Half-typed code is normal: say so quietly here and on the line, not in the Output panel.
+  const e = liveError = r.error || {};
+  clearTimeout(liveFlash);
+  const where = `${e.file || 'main.js'}${e.line ? ` line ${e.line}` : ''}`;
+  liveShow(`${r.undone ? 'went back' : 'waiting'}: ${where}`, 'bad',
+    `${r.undone ? 'The new code stopped the game, so it went back to the code from before.' : 'The game keeps its old code until this is fixed.'}\n${e.message || ''}${e.hint ? '\n' + e.hint : ''}\n(Click to go to the line.)`);
+  editors.code.setLiveError(e);
+}
+$('#btn-live').addEventListener('click', () => {
+  live = !live;
+  try { localStorage.setItem('rna.live', live ? 'on' : 'off'); } catch { /* not kept */ }
+  if (!live && liveError) { liveError = null; editors.code.setLiveError(null); }
+  liveIdle();
+  if (live) liveNow();
+  toast(live ? 'Live editing is on: changes show up in the running game.' : 'Live editing is off: changes show up the next time you press Run.');
+});
+$('#live-status').addEventListener('click', () => { if (liveError) openTab('code', { file: liveError.file || 'main.js', line: liveError.line }); });
+app.liveNow = liveNow;
+liveIdle();
 
 // ---------- settings: themes, colours, fonts ----------
 
@@ -572,7 +666,7 @@ function renderProject() {
   const kids = [];
   const section = (title, onAdd, addTitle) => kids.push(h('h3', {}, title, onAdd ? h('button', { title: addTitle, onclick: onAdd }, '+') : null));
   const item = (label, icon, on, onclick, extra = {}) => h(`button.item${on ? '.on' : ''}${extra.cls || ''}`, { onclick, title: extra.title || label, ondblclick: extra.ondblclick },
-    h('span.icon', {}, icon), h('span.name', {}, label), extra.tail || null);
+    h(`span.icon.ico.i-${icon}`), h('span.name', {}, label), extra.tail || null);
 
   // code files, grouped by folder
   section('Code', addFile, 'Add a code or data file');
@@ -584,13 +678,13 @@ function renderProject() {
     const tail = f.name === 'main.js' ? null : h('span', {},
       h('button.x', { title: 'Rename', onclick: (e) => { e.stopPropagation(); renameFile(f); } }, '✎'),
       h('button.x', { title: 'Delete', onclick: (e) => { e.stopPropagation(); deleteFile(f); } }, '×'));
-    kids.push(item(parts.pop(), f.name.endsWith('.json') ? '{}' : 'js', activeTab === 'code' && editors.code.currentFile === f.name,
+    kids.push(item(parts.pop(), f.name.endsWith('.json') ? 'json' : 'file', activeTab === 'code' && editors.code.currentFile === f.name,
       () => openTab('code', { file: f.name }), { cls: (folder ? '.indent' : '') + (errFile === f.name ? '.err' : ''), title: f.name, tail }));
   }
 
   section('Art');
-  kids.push(item('Tile sheet & palettes', '▦', activeTab === 'art', () => openTab('art')));
-  for (const a of cart.anims) kids.push(item(a.name, '▶', false, () => openTab('art', { anim: a.name }), { cls: '.indent', title: `Animation "${a.name}": ${a.frames.length} frames of ${a.w * 8}×${a.h * 8}` }));
+  kids.push(item('Tile sheet & palettes', 'tiles', activeTab === 'art', () => openTab('art')));
+  for (const a of cart.anims) kids.push(item(a.name, 'anim', false, () => openTab('art', { anim: a.name }), { cls: '.indent', title: `Animation "${a.name}": ${a.frames.length} frames of ${a.w * 8}×${a.h * 8}` }));
 
   section('Maps', cart.maps.length < MAP_COUNT ? async () => {
     const name = await promptBox({ title: 'New map', label: 'A name for the map (you use it in code: usemap("name")).', value: `map ${cart.maps.length}`, confirm: 'Create' });
@@ -599,24 +693,168 @@ function renderProject() {
     app.changed('maps');
     openTab('maps', { map: cart.maps.length - 1 });
   } : null, 'Add a map');
-  cart.maps.forEach((m, i) => kids.push(item(m.name, '▤', false, () => openTab('maps', { map: i }), { title: `${m.name}: ${m.w}×${m.h} tiles` })));
+  cart.maps.forEach((m, i) => kids.push(item(m.name, 'map', false, () => openTab('maps', { map: i }), { title: `${m.name}: ${m.w}×${m.h} tiles` })));
 
   section('Music');
   let anySong = false;
-  for (let i = 0; i < SONG_COUNT; i++) if (songUsed(cart, i)) { anySong = true; kids.push(item(cart.songs[i].name || `song ${i}`, '♪', false, () => openTab('music', { song: i }))); }
+  for (let i = 0; i < SONG_COUNT; i++) if (songUsed(cart, i)) { anySong = true; kids.push(item(cart.songs[i].name || `song ${i}`, 'note', false, () => openTab('music', { song: i }))); }
   if (!anySong) kids.push(h('div.empty', {}, 'No songs yet'));
   kids.push(h('div.folder', {}, 'Instruments'));
-  for (let i = 0; i < INSTRUMENT_COUNT; i++) if (cart.instruments[i]) kids.push(item(cart.instruments[i].name, '∿', false, () => openTab('music', { instrument: i }), { cls: '.indent' }));
+  for (let i = 0; i < INSTRUMENT_COUNT; i++) if (cart.instruments[i]) kids.push(item(cart.instruments[i].name, 'wave', false, () => openTab('music', { instrument: i }), { cls: '.indent' }));
 
   section('Sound effects');
   let anySfx = false;
-  for (let i = 0; i < SFX_COUNT; i++) if (sfxUsed(cart, i)) { anySfx = true; kids.push(item(cart.sfx[i].name || `sfx ${i}`, '✦', false, () => openTab('sfx', { sfx: i }))); }
+  for (let i = 0; i < SFX_COUNT; i++) if (sfxUsed(cart, i)) { anySfx = true; kids.push(item(cart.sfx[i].name || `sfx ${i}`, 'spark', false, () => openTab('sfx', { sfx: i }))); }
   if (!anySfx) kids.push(h('div.empty', {}, 'No sound effects yet'));
 
   const top = host.scrollTop;
   host.replaceChildren(...kids);
   host.scrollTop = top;
 }
+
+// ---------- the Guide: demos, "open" links and its address ----------
+//
+// A demo from the Guide (a ```demo block, see src/editors/guide.js) runs on the real console as
+// a throwaway project. The open project (`cart`) is never touched or saved over: pressing Run
+// plays your own game again, exactly as before. Rather than thread "is this a demo?" through
+// run() and the console's callbacks above, the few places a demo must hear about are wrapped here.
+
+let demo = null;        // { cart, hooks } while a demo is playing on the console
+let demoBox = null;     // the hooks of the last demo box, until something else uses the console
+let demoSwap = null;    // the console's own swapCode (change the code of a running game), if it has one
+
+{
+  const boot = runtime.boot.bind(runtime), onError = runtime.onError, onState = runtime.onState;
+  // anything else starting (your project, usually) takes the console away from the demo
+  runtime.boot = (c) => {
+    if (demoBox && c !== demo?.cart) { demoBox.onEnd?.(); demoBox = null; demo = null; }
+    return boot(c);
+  };
+  // a demo's mistakes are shown under its box in the Guide, not on your code
+  runtime.onError = (e) => { if (demo) demo.hooks.onError?.(e); else onError(e); };
+  runtime.onState = (on) => {
+    onState(on);
+    if (on || !demo) return;
+    const d = demo;
+    d.hooks.onStop?.();
+    // forget the demo once this stop has been dealt with (a crash reports its error right after stopping)
+    queueMicrotask(() => { if (demo === d && !runtime.running) demo = null; });
+  };
+  // Live editing (runtime.swapCode): new code that crashes within two seconds is undone by the
+  // console, which reports it through onLive. For a demo that message belongs under its box too.
+  const onLive = runtime.onLive;
+  runtime.onLive = (r) => {
+    if (!demo) return onLive?.(r);
+    if (r && r.ok === false) demo.hooks.onProblem?.(r.error);
+  };
+  // While a demo plays, typing in the Code tab must not put your project's code into the demo.
+  if (typeof runtime.swapCode === 'function') {
+    demoSwap = runtime.swapCode.bind(runtime);
+    runtime.swapCode = (...args) => (demo && runtime.running ? { ok: true } : demoSwap(...args));
+  }
+}
+
+/**
+ * Play `code` (a whole one-file game) on the console as a temporary project.
+ * hooks: { onError(e), onProblem(e), onOk(), onStop(), onEnd() } tell the demo box what happened.
+ * opts: { focus, title, cart } where cart is a ready-made project to run the code in (default: an empty one).
+ * Returns false if it stopped with an error straight away.
+ */
+function runDemo(code, hooks = {}, { focus = true, title = '', cart: lent = null } = {}) {
+  runtime.stop();
+  if (demoBox && demoBox !== hooks) demoBox.onEnd?.();
+  sound._ensure();          // this click is what allows the browser to make sound
+  // (build-along: a lesson may lend a project with art and sounds in it; see src/lessons/)
+  const temp = lent || emptyCart(title || 'guide demo');
+  temp.files = [{ name: 'main.js', code }];
+  demoBox = hooks;
+  demo = { cart: temp, hooks };
+  logs = [];
+  const ok = runtime.boot(temp);
+  if (!ok) demo = null;
+  renderPane();
+  if (ok && focus) { canvas.focus(); input.enabled = true; }
+  return ok;
+}
+
+/**
+ * The code in a playing demo's box changed. If the console can swap code in a running game, do
+ * that (the game keeps its state) and return true; otherwise return false and the box starts it again.
+ */
+function updateDemo(code) {
+  if (!demo || !runtime.running || !demoSwap) return false;
+  demo.cart.files[0].code = code;
+  let res;
+  try { res = demoSwap({ 'main.js': code }); } catch (e) { res = { ok: false, error: e }; }
+  if (!demo) return true;     // the new code crashed the game: onError has already told the box
+  if (res && res.ok === false) demo.hooks.onProblem?.(res.error); else demo.hooks.onOk?.();
+  return true;
+}
+
+/** "Keep as a project": a new project of your own that starts with the demo's code. */
+async function keepDemo(code, title = '', lent = null) {
+  await saveNow();
+  runtime.stop();
+  if (demoBox) { demoBox.onEnd?.(); demoBox = null; demo = null; }
+  const next = lent || emptyCart((title || 'guide demo').slice(0, 32));     // (build-along: the lesson's art and sounds come too)
+  next.files = [{ name: 'main.js', code }];
+  setCart(next);
+  openTab('code');
+  toast(`Made a new project, "${next.name}". The one you had open is in Project → My projects.`, 'good');
+}
+
+const exampleNames = new Map();     // example id -> the name its project gets
+/**
+ * An "open:" link in the Guide: open an example game in the Code tab at `file`, with the first
+ * `find` selected. If that example is the open project already, nothing is rebuilt; if you opened
+ * it before, your copy on the shelf is used (so the shelf does not fill up with duplicates).
+ */
+async function openExample({ example, file = 'main.js', find = '' }) {
+  const ex = EXAMPLES.find((e) => e.id === example);
+  if (!ex) return toast(`There is no example game called "${example}".`, 'bad');
+  const has = (c) => c.files.some((f) => f.name === file);
+  try {
+    if (!exampleNames.has(ex.id)) exampleNames.set(ex.id, ex.build().name);
+    const name = exampleNames.get(ex.id);
+    if (!(cart.name === name && has(cart))) {
+      await saveNow();
+      const kept = (await storage.listProjects()).filter((p) => p.name === name && p.id !== projectId).sort((a, b) => b.updated - a.updated)[0];
+      const data = kept ? await storage.loadProject(kept.id) : null;
+      const mine = data ? fromJSON(data) : null;
+      if (mine && has(mine)) setCart(mine, kept.id);
+      else { setCart(ex.build()); awards.unlock('first-example'); if (awards.remember('examples', ex.id) >= EXAMPLES.length) awards.unlock('all-examples'); }
+      toast(`Opened "${name}". The Guide tab takes you back to the page.`, 'good');
+    }
+  } catch (e) { console.error(e); return toast('That example failed to load: ' + e.message, 'bad'); }
+  if (!has(cart)) { openTab('code'); return toast(`"${cart.name}" has no file called ${file}.`, 'bad'); }
+  openTab('code', { file });
+  if (!editors.code.reveal(file, find)) toast(`"${find}" is not in ${file} any more (the code has changed).`);
+}
+
+Object.assign(app, { runDemo, updateDemo, stopDemo: stop, keepDemo, openExample });
+// build-along lessons in the Guide (src/editors/build-along.js): a trophy for finishing one
+app.award = (id) => awards.unlock(id);
+
+// The Guide button in the top bar opens the tab (Ctrl/⌘-click still opens the page in a window of its own).
+$('#btn-guide')?.addEventListener('click', (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  openTab('guide');
+});
+
+/** index.html#guide/<page> (or #guide/<page>#<heading>) opens the Guide there; #open/… follows an "open:" link. */
+function followAddress() {
+  const m = /^#(guide|open)\/(.+)$/.exec(location.hash);
+  if (!m) return;
+  if (m[1] === 'guide') {
+    const [page, hash] = m[2].split('#');
+    openTab('guide', { page, hash });
+  } else {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch { /* not allowed here */ }
+    editors.guide.follow(m[2]);
+  }
+}
+window.addEventListener('hashchange', followAddress);
 
 // ---------- start up ----------
 
@@ -636,7 +874,8 @@ window.addEventListener('beforeunload', () => { if (dirty) saveNow(); });
     setCart(first || emptyCart('my game'));
   }
   renderPane();
+  followAddress();     // index.html#guide/<page> opens the Guide there
 })();
 
 // for the browser's developer console, and for automated checks
-window.rna = { app, runtime, gfx, input, sound, editors, get cart() { return cart; }, setCart, run, stop, openTab, newInstrument, escapeHtml };
+window.rna = { app, runtime, gfx, input, sound, editors, get cart() { return cart; }, setCart, run, stop, openTab, newInstrument, escapeHtml, runDemo, openExample };

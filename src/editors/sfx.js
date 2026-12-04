@@ -133,8 +133,8 @@ export function createSfxEditor(app) {
     h('button.btn.small.danger', { title: 'Empty this slot', onclick: clear }, 'Clear'),
     h('span.grow'),
     h('label.field', { title: 'Play the effect each time you change it' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => { autoPlay = e.target.checked; } }), 'Play after each change'),
-    h('button.btn.small.quiet', { title: 'Undo (Ctrl/⌘ Z)', onclick: () => api.undo() }, '↶ Undo'),
-    h('button.btn.small.quiet', { title: 'Redo (Ctrl/⌘ Shift Z)', onclick: () => api.redo() }, '↷ Redo'));
+    h('button.btn.small.quiet', { title: 'Undo (Ctrl/⌘ Z)', onclick: () => api.undo() }, h('i.ico.i-undo'), 'Undo'),
+    h('button.btn.small.quiet', { title: 'Redo (Ctrl/⌘ Shift Z)', onclick: () => api.redo() }, h('i.ico.i-redo'), 'Redo'));
 
   const right = h('div.sx-right.scroll', {}, head, controls, graphs, presets, tools);
   el.append(h('div.sx-left', {}, h('div.section-title', {}, 'Sound effects'), h('div.scroll.grow', {}, listEl)), right);

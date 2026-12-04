@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Retronium Advance</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='3' width='14' height='10' rx='3' fill='%23c8553d'/%3E%3Crect x='4.5' y='5' width='7' height='5' rx='.5' fill='%23ffe9c9'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -1.5 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23241703' d='M1 0h14v1h-14zM0 1h16v11h-16zM1 12h14v1h-14z'/%3E%3Cpath fill='%23ffb53a' d='M2 1h12v1h-12zM1 2h2v1h-2zM13 2h2v1h-2zM1 3h1v6h-1zM14 3h1v6h-1zM1 9h2v1h-2zM13 9h2v2h-2zM1 10h11v1h-11zM2 11h12v1h-12z'/%3E%3Cpath fill='%23fff3d6' d='M3 3h10v1h-10zM3 4h2v2h-2zM6 4h4v2h-4zM11 4h2v2h-2zM3 6h10v1h-10zM3 7h3v1h-3zM10 7h3v1h-3zM3 8h10v1h-10z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/art.css">
   <link rel="stylesheet" href="css/map.css">
   <link rel="stylesheet" href="css/music.css">
   <link rel="stylesheet" href="css/device.css">
+  <link rel="stylesheet" href="css/guide.css">
   <link rel="stylesheet" href="css/skin.css">
 </head>
 <body>
@@ -20,7 +21,7 @@
     <span class="save-status" id="save-status"></span>
     <span class="spacer"></span>
     <div class="menu" id="project-menu">
-      <button class="btn" id="btn-project" aria-haspopup="true">Project ▾</button>
+      <button class="btn" id="btn-project" aria-haspopup="true">Project<i class="ico i-caret"></i></button>
       <div class="menu-list" hidden>
         <button data-act="new">New project…</button>
         <button data-act="shelf">My projects…</button>
@@ -32,10 +33,10 @@
         <button data-act="export">Export the game as a web page…<span class="sub">one .html file anyone can play</span></button>
       </div>
     </div>
-    <button class="btn quiet" id="btn-awards" title="Trophies: little badges for things you have tried">★ <span id="award-count">0</span></button>
-    <button class="btn quiet" id="btn-settings" title="Themes, colours, fonts and the look of the console">Settings</button>
-    <a class="btn quiet" href="docs.html" target="_blank" rel="noopener">Guide</a>
-    <button class="btn primary" id="btn-run" title="Run the game (Ctrl/⌘ + Enter)">▶ Run</button>
+    <button class="btn quiet" id="btn-awards" title="Trophies: little badges for things you have tried"><i class="ico i-trophy"></i><span id="award-count">0</span></button>
+    <button class="btn quiet" id="btn-settings" title="Themes, colours, fonts and the look of the console"><i class="ico i-gear"></i><span class="lbl">Settings</span></button>
+    <a class="btn quiet" id="btn-guide" href="docs.html" target="_blank" rel="noopener" title="The manual: opens beside the game screen"><i class="ico i-book"></i><span class="lbl">Guide</span></a>
+    <button class="btn primary" id="btn-run" title="Run the game (Ctrl/⌘ + Enter)"><i class="ico i-run"></i>Run</button>
   </header>
 
   <main class="layout" id="layout">
@@ -48,6 +49,7 @@
         <button data-tab="maps">Maps</button>
         <button data-tab="music">Music</button>
         <button data-tab="sfx">Sound effects</button>
+        <button data-tab="guide" class="guide-tab" title="The manual, with examples you can run on the console">Guide</button>
       </nav>
       <div class="editor-host" id="editor-host"></div>
     </section>
@@ -61,13 +63,22 @@
           <div class="hint">240 × 160 · the game appears here</div>
         </div>
       </div>
+      <!-- under the screen: play controls on the left, the screen's own switches on the right, then one quiet line of status.
+           The pictures on these buttons are drawn by css/app.css (app.js changes their words as the game starts and stops). -->
       <div class="device-bar">
-        <button class="btn small primary" id="btn-run2">▶ Run</button>
-        <button class="btn small" id="btn-stop" disabled>■ Stop</button>
-        <button class="btn small" id="btn-pause" disabled>Pause</button>
-        <button class="btn small" id="btn-step" disabled title="While paused: move the game forward one frame">Step</button>
-        <button class="btn small" id="btn-full" title="Play full screen">⛶</button>
-        <label class="volume" title="Volume">♪ <input type="range" id="volume" min="0" max="1" step="0.05"></label>
+        <div class="bar-group" role="group" aria-label="Play controls">
+          <button class="btn small primary" id="btn-run2">Run</button>
+          <button class="btn small" id="btn-stop" disabled title="Stop the game (Esc while the screen has the keyboard)">Stop</button>
+          <button class="btn small" id="btn-pause" disabled title="Freeze the game where it is; press again to carry on">Pause</button>
+          <button class="btn small" id="btn-step" disabled title="While paused: move the game forward one frame">Step</button>
+        </div>
+        <button class="btn small" id="btn-live" aria-pressed="true" title="Live editing: while the game runs, changes to code, art and maps show up at once, without starting over. Click to switch on or off.">Live</button>
+        <span class="live-status" id="live-status" aria-live="polite"></span>
+        <span class="spacer"></span>
+        <label class="volume" title="Volume"><i class="ico i-vol"></i><input type="range" id="volume" min="0" max="1" step="0.05" aria-label="Volume"></label>
+        <button class="btn small" id="btn-full" title="Play full screen" aria-label="Full screen"></button>
+      </div>
+      <div class="device-status">
         <span class="pad-status" id="pad-status" title="Plug in a gamepad, or press a button on one, to connect it">no gamepad</span>
         <span class="stat" id="stat"></span>
       </div>

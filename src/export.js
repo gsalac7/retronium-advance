@@ -17,7 +17,7 @@ import { SCREEN_W, SCREEN_H } from './console/specs.js';
 
 // In dependency order: a file only uses things from files above it.
 export const ENGINE_FILES = ['console/specs.js', 'console/font.js', 'console/gfx.js', 'console/input.js', 'console/sound.js',
-  'console/juice.js', 'console/collide.js', 'console/dialog.js', 'help/errors.js', 'console/modules.js', 'console/runtime.js',
+  'console/juice.js', 'console/collide.js', 'console/dialog.js', 'help/errors.js', 'console/hot-reload.js', 'console/modules.js', 'console/runtime.js',
   'cart.js', 'player.js'];
 
 /** Remove import/export so the file can be pasted into one big script. `import { A as B }` becomes `const B = A;`. */

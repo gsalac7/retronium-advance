@@ -8,7 +8,7 @@ from here). The owner uses it to build a JRPG and likes simple, warm, plain-spok
 
 ```sh
 npm run dev      # serve at http://localhost:8378 (ES modules won't load from file://)
-npm test         # headless: console core, export bundle, every example game played for 20 s
+npm test         # headless: console core, export bundle, every example game played for 20 s, live editing, the Guide pages, every demo and build-along step
 npm run docs     # rewrite docs/api-reference.md from src/help/api-docs.js
 npm run games    # save the example games as project files in ./games (for play.html)
 npm run build    # copy the static site into ./site for hosting
@@ -43,7 +43,13 @@ Run `npm test` after any change to the console, the project format or the exampl
 - `src/app.js` the workshop shell. `src/editors/` one file per tab; `shared.js` documents the editor contract.
 - `src/export.js` + `src/player.js` single-file game export and the editor-less player (`play.html`).
 - `src/examples/` the example games, built in code with `util.js` helpers. Register new ones in `index.js`.
-- `docs/` Markdown guides, shown in-app by `docs.html`.
+- `docs/` Markdown guides, listed in `docs/nav.json`. They are shown in the workshop's Guide tab
+  (`src/editors/guide.js` + `css/guide.css`) and on their own by `docs.html`; both use `src/markdown.js`.
+  In a guide page a ```` ```demo ```` block is a one-file game the reader can run on the console, and a link
+  to `open:<exampleId>/<file>?find=<text>` (or `open:tab/<tab>`) opens that example in the Code tab.
+- `src/lessons/` the build-along lessons (a whole game made in checked steps; `index.js` says how one is written).
+  A ```` ```build id="..." ```` block in a guide page shows one (`src/editors/build-along.js`); `src/help/checker.js`
+  marks a step by playing the code out of sight. `tests/lessons.test.js` checks every step's answer.
 
 ## When adding things
 

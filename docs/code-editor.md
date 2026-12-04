@@ -96,12 +96,92 @@ When the game stops, the **Output** panel shows:
 The file with the problem is also marked red in the project list and in its tab. Syntax mistakes (a missing
 bracket or quote) are caught when you press Run, before the game starts, and also point at the file and line.
 
+## Live editing
+
+While the game is running you can keep working on it, and the game follows along without starting over:
+you stay in the same room, with the same score, and see the change on the screen a moment after you stop
+typing. The **Live** button (the one with the lightning bolt) under the screen switches this on and off (it starts on, and is remembered).
+Beside it a small word tells you what happened:
+
+- **live**: the running game matches your code.
+- **updated**: your change just went in.
+- **waiting: main.js line 12**: the code cannot be used yet, usually because a line is half typed. The game
+  carries on with the code from before until it is fixed; nothing stops and nothing is lost. Hover the words
+  for the reason, or click them to go to the line (it is also marked in the editor).
+- **went back: main.js line 12**: the change went in, but the game crashed on it within a couple of seconds
+  (a misspelt name, say), so the console put the old code back and kept playing.
+
+Saving (Ctrl/⌘ + S, or `:w` with Vim keys) puts the change in at once instead of after the short pause.
+If the game is **paused**, the change still goes in and the frozen picture is drawn again with the new code,
+so Pause, edit, Step is a good way to look closely at something.
+
+Art, palettes, maps and animations are live too: paint a tile or a map square and it changes in the running
+game. Only what *you* changed is copied in, so a door the game opened with `mset()` stays open. Songs,
+instruments and sound effects are heard with their changes the next time they play.
+
+**Tuning numbers.** Hold **Alt** and drag sideways on a number in the code, or scroll the mouse wheel over
+it, and the number changes as you go, with the game following. Whole numbers move by 1 and decimals by their
+last digit (`0.25` moves in steps of `0.01`); hold Shift as well for steps ten times bigger. It is the quickest
+way to find the jump height or walking speed that feels right.
+
+### What the game keeps
+
+When a file changes, that file and every file that imports it are loaded again. Other files are left alone.
+In a file that is loaded again:
+
+| In your code | What happens |
+|---|---|
+| a function or class | always the new one |
+| `let score = 0` that you did not touch | keeps the value it has now |
+| `let score = 0` changed to `let score = 100` | takes the new value: you meant it |
+| `const SPEED = 2` | always the new value (that is what settings are for) |
+| a name that is new | starts fresh from the new code |
+| `const hero = { x: 20, y: 30, speed: 2 }` | stays the *same object*, so every file that imported `hero` still shares it. Each property keeps the value it has now, unless you changed its starting value (`speed: 2` to `speed: 3`). Functions inside it are always the new ones. Lists made with `[...]` work the same way, as a whole. |
+
+`init()` is **not** run again, and the scene, music, camera, palettes, tweens, particles and frame count all
+carry on. To start from the beginning press **Restart** under the screen (the Run button changes its name
+while the game is running) or Ctrl/⌘ + Enter.
+
+### What it cannot do
+
+Live editing swaps code under a game that is still moving, so there are edges. When something looks odd,
+press **Restart**: that is always a clean start.
+
+- **New variables that `init()` fills in are empty.** If you add `let coins;` and set it up in `init()`,
+  it stays `undefined` until you restart, because `init()` does not run again. Give it a starting value on
+  the same line (`let coins = []`) and it works straight away.
+- **Things already made keep the code they were made with.** A function you stored somewhere while the game
+  ran (a `.then(...)` on a tween, an `onHit: () => ...` put on an enemy by `init()`) is still the old
+  function. Objects made by a top-level `const` line, and objects made from a `class`, do get the new
+  functions.
+- **The top of a reloaded file runs again.** Lines outside any function (`const pool = []` and the loop
+  that fills it) run on every reload. That is how the rules above work, but anything else those lines do
+  happens again too: a `log()` prints again, and a file that adds to a list living in *another* file adds a
+  second time if that other file was not reloaded. `scene()`, `music()` and `say()` are ignored there
+  during a reload so the game does not jump or restart its tune.
+- **A starting value made by chance or by work is thrown away when the line is untouched.**
+  `let seed = rnd(100)` keeps the seed it had. A list built by a loop that uses `rnd()` is different every
+  time, so that one is taken new on each reload of its file.
+- **`let [a, b] = ...` and `let { a, b } = ...` always start fresh**, and so do `Map`s, `Set`s and typed
+  arrays made with `const`.
+- **An endless loop is still endless.** `while (true) {}` typed into `update()` freezes the page the moment
+  it goes live, as it would on Run.
+- **A crash long after the edit is an ordinary crash.** The "went back" rescue only covers the first two
+  seconds after a change.
+- **Pixels and map squares the game changed are overwritten only where you paint.** If the game drew on a
+  tile with `sset()` and you edit that same pixel, yours wins.
+- Deleting or renaming a file that is still imported leaves the game on its old code ("waiting") until the
+  import lines agree again.
+
+Exported games and `play.html` have none of this: they run your files exactly as written.
+
 ## Keys
 
 | Key | Does |
 |---|---|
-| Ctrl/⌘ + Enter | Run the game |
-| Ctrl/⌘ + S | Save now (saving is automatic anyway) |
+| Ctrl/⌘ + Enter | Run the game from the beginning (restart it if it is running) |
+| Ctrl/⌘ + S | Save now (saving is automatic anyway), and put the change into the running game at once |
+| Alt + drag, Alt + scroll on a number | Change the number, live |
 | Ctrl/⌘ + F | Find and replace |
 | Ctrl/⌘ + Z, Ctrl/⌘ + Shift + Z | Undo, redo (per file) |
 | Ctrl/⌘ + / | Comment or uncomment the selected lines |
@@ -127,7 +207,7 @@ Vim keys are on, and the choice is remembered.
 
 - You start in *normal* mode: `h` `j` `k` `l` move, `i` starts typing, `Esc` goes back to commands, `dd` deletes a line,
   `u` undoes, `/` searches, and so on.
-- `:w` saves the project and `:run` runs the game. Ctrl/⌘ + Enter still runs it too.
+- `:w` saves the project (and puts the change into the running game) and `:run` runs the game. Ctrl/⌘ + Enter still runs it too.
 - Switching Vim keys on or off starts each file's undo history afresh.
 
 If you have never used Vim, leave it off: the editor works like any ordinary text box without it.
