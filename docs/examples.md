@@ -1,6 +1,6 @@
 # The example games
 
-Four small games come with Retronium Advance. Each is a complete project made with the same tools you have,
+Five small games come with Retronium Advance. Each is a complete project made with the same tools you have,
 and each was written to be read: short files, plenty of comments, nothing hidden.
 
 Open one from **Project ▾ → Example games**. It becomes a project of your own, so change anything you like;
@@ -15,6 +15,7 @@ lines to see which file does what. Change a number, press Run again, see what ha
 | Skyline Courier | platformer | 8 | scrolling layers, jumping, scenes, saving a best time |
 | Lantern Road | top-down RPG | 17 | many maps, talking, menus, a battle, save games |
 | Orbit Garden | arcade | 9 | rotating and scaling sprites, colour tricks, samples |
+| Firefly Jar | one-screen mouse game | 2 | the mouse: pointing, clicking, the wheel |
 
 ## Hello, Advance
 
@@ -72,6 +73,21 @@ What it shows:
 - **Sampled sound**: a couple of instruments are recordings built in code alongside the drawn wavetables.
 - **Juice**: particles, screen shake and tweens from the built-in helpers.
 - A title scene, a play scene and a game-over scene, with a high score saved between visits.
+
+## Firefly Jar
+
+A meadow at night. Move a jar with the mouse, click to catch the fireflies drifting past, and when the jar is
+full let them all go again. Roll the wheel to make the evening earlier or later.
+
+What it shows:
+
+- **The mouse**: `mouse()` for where the pointer is, `mbtnp()` for clicks (left and right), `mwheel()` for the wheel,
+  and `cursor(false)` to hide the arrow because the jar itself is the pointer.
+- **Nobody locked out**: the D-pad moves the jar too, A catches, B lets go, and L and R change the hour. Whoever
+  moved last holds the jar, and the hint line at the bottom changes to match. A tap on a touch screen is a click.
+- **One drawing, three palettes**: yellow fireflies, rare green ones, and the dull colour between blinks.
+- **A sky that changes colour** with `setpal()`, from dusk to deep night.
+- A `tween()` for the jar's little pop, `burst()` for sparks, a lullaby and four sound effects.
 
 ## How the examples are stored
 

@@ -17,6 +17,7 @@ export const API_GROUPS = [
   ['maps', 'Maps and background layers'],
   ['collide', 'Collisions'],
   ['input', 'Buttons'],
+  ['mouse', 'Mouse and touch'],
   ['sound', 'Sound and music'],
   ['story', 'Dialogue and scenes'],
   ['juice', 'Effects'],
@@ -91,6 +92,15 @@ export const API_DOCS = {
   btnp: { group: 'input', args: ['b', 'player?'], doc: 'Was button b pressed this frame? True only once per press: for jumping, menus and talking.', ex: 'if (btnp("a")) jump();' },
   btnr: { group: 'input', args: ['b', 'player?'], doc: 'Was button b let go this frame? For charge shots and variable jumps.', ex: 'if (btnr("b")) fire(charge);' },
   gamepad: { group: 'input', args: [], doc: 'True if the player last used a gamepad rather than the keyboard.', ex: 'if (gamepad()) hint = "Hold R to run";' },
+
+  // ---- mouse ----
+  mouse: { group: 'mouse', args: [], doc: 'Where the mouse pointer is on the screen: { x, y, inside }. x is 0-239 and y is 0-159, however big the screen is shown. inside is false when the pointer is somewhere else on the page (x and y then stay at the nearest edge). A finger on a touch screen counts too.', ex: 'const m = mouse();\nif (m.inside) spr(40, m.x - 4, m.y - 4);' },
+  mouseworld: { group: 'mouse', args: [], doc: 'Where the pointer is in the game world: the same as mouse() but moved by the camera as it is set right now. Use it to click on things in a scrolling map.', ex: 'const m = mouseworld();\nconst tile = mget(flr(m.x / 8), flr(m.y / 8));' },
+  mbtn: { group: 'mouse', args: ['n?'], doc: 'Is a mouse button held down? n is 0 or "left" (the default), 1 or "right", 2 or "middle". Touching the screen with a finger is the left button.', ex: 'if (mbtn()) paint(mouse().x, mouse().y);' },
+  mbtnp: { group: 'mouse', args: ['n?'], doc: 'Was a mouse button pressed this frame? True only once per click, however quick the click.', ex: 'if (mbtnp("left")) catchAt(mouse());' },
+  mbtnr: { group: 'mouse', args: ['n?'], doc: 'Was a mouse button let go this frame? For dragging and dropping.', ex: 'if (mbtnr()) drop(held);' },
+  mwheel: { group: 'mouse', args: [], doc: 'How many steps the mouse wheel turned this frame: 1 or more when rolled down (towards you), -1 or less when rolled up, 0 most of the time.', ex: 'zoom = clamp(zoom - mwheel(), 1, 4)' },
+  cursor: { group: 'mouse', args: ['tile?', 'opts?'], doc: 'Change the mouse pointer over the game. cursor(tile) hides the arrow and draws that tile at the pointer instead, on top of everything; opts as in spr(), plus { hotX, hotY }: which pixel of the picture is the pointing tip (default its top-left corner). cursor(false) hides the arrow and draws nothing, for when you draw your own. cursor() brings the arrow back.', ex: 'cursor(40, { hotX: 4, hotY: 4 })' },
 
   // ---- sound ----
   music: { group: 'sound', args: ['song?'], doc: 'Play a song from the MUSIC tab, by number or name. Asking for the song that is already playing does nothing, so it is safe to call every frame. music() stops the music.', ex: 'music("village")' },

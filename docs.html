@@ -6,6 +6,7 @@
 <title>Retronium Advance guide</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/skin.css">
 <!--
   docs.html: reads the Markdown files in docs/ and shows them as pages.
   The docs stay plain .md files (readable on GitHub and in any editor);
@@ -37,7 +38,7 @@
   article table { border-collapse: collapse; margin: 0 0 16px; width: 100%; font-size: 14.5px; }
   article th, article td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
   article th { background: var(--panel-2); font-weight: 600; }
-  article blockquote { margin: 0 0 14px; padding: 8px 14px; border-left: 3px solid var(--gold); background: #fbf1d8; border-radius: 0 6px 6px 0; }
+  article blockquote { margin: 0 0 14px; padding: 8px 14px; border-left: 3px solid var(--gold); background: color-mix(in srgb, var(--gold) 16%, transparent); border-radius: 0 6px 6px 0; }
   article blockquote p:last-child { margin: 0; }
   article hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
   @media (max-width: 760px) { .guide { grid-template-columns: 1fr; } .guide nav { position: static; } }
@@ -49,9 +50,13 @@
   <article id="page">Loading…</article>
 </div>
 <script type="module">
+  // wear the same theme as the workshop
+  import { loadSettings, applySettings } from './src/settings.js';
+  applySettings(loadSettings());
+
   const PAGES = [
     ['Start here', [['getting-started', 'Getting started'], ['examples', 'The example games'], ['making-a-game', 'Making a bigger game']]],
-    ['The editors', [['code-editor', 'Code'], ['art-editor', 'Art'], ['map-editor', 'Maps'], ['music-editor', 'Music and sound effects']]],
+    ['The editors', [['code-editor', 'Code'], ['art-editor', 'Art'], ['map-editor', 'Maps'], ['music-editor', 'Music and sound effects'], ['settings', 'Themes and settings']]],
     ['Reference', [['console-spec', 'Console specification'], ['api-reference', 'API reference'], ['project-files', 'Project files']]],
     ['Sharing', [['deploying', 'Putting it on the web']]],
   ];

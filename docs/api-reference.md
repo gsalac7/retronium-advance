@@ -448,6 +448,66 @@ True if the player last used a gamepad rather than the keyboard.
 if (gamepad()) hint = "Hold R to run";
 ```
 
+## Mouse and touch
+
+### `mouse()`
+
+Where the mouse pointer is on the screen: { x, y, inside }. x is 0-239 and y is 0-159, however big the screen is shown. inside is false when the pointer is somewhere else on the page (x and y then stay at the nearest edge). A finger on a touch screen counts too.
+
+```js
+const m = mouse();
+if (m.inside) spr(40, m.x - 4, m.y - 4);
+```
+
+### `mouseworld()`
+
+Where the pointer is in the game world: the same as mouse() but moved by the camera as it is set right now. Use it to click on things in a scrolling map.
+
+```js
+const m = mouseworld();
+const tile = mget(flr(m.x / 8), flr(m.y / 8));
+```
+
+### `mbtn(n?)`
+
+Is a mouse button held down? n is 0 or "left" (the default), 1 or "right", 2 or "middle". Touching the screen with a finger is the left button.
+
+```js
+if (mbtn()) paint(mouse().x, mouse().y);
+```
+
+### `mbtnp(n?)`
+
+Was a mouse button pressed this frame? True only once per click, however quick the click.
+
+```js
+if (mbtnp("left")) catchAt(mouse());
+```
+
+### `mbtnr(n?)`
+
+Was a mouse button let go this frame? For dragging and dropping.
+
+```js
+if (mbtnr()) drop(held);
+```
+
+### `mwheel()`
+
+How many steps the mouse wheel turned this frame: 1 or more when rolled down (towards you), -1 or less when rolled up, 0 most of the time.
+
+```js
+zoom = clamp(zoom - mwheel(), 1, 4)
+```
+
+### `cursor(tile?, opts?)`
+
+Change the mouse pointer over the game. cursor(tile) hides the arrow and draws that tile at the pointer instead, on top of everything; opts as in spr(), plus { hotX, hotY }: which pixel of the picture is the pointing tip (default its top-left corner). cursor(false) hides the arrow and draws nothing, for when you draw your own. cursor() brings the arrow back.
+
+```js
+cursor(40, { hotX: 4, hotY: 4 })
+```
+
 ## Sound and music
 
 ### `music(song?)`

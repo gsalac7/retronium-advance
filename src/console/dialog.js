@@ -56,7 +56,8 @@ export class Dialog {
     if (!page) return;
     this.age++;
     const total = page.lines.join('').length;
-    if (input.btnp('a') || input.btnp('b')) {
+    // A or B moves on; so does a click or tap on the screen, for games played with the mouse
+    if (input.btnp('a') || input.btnp('b') || input.mbtnp?.(0)) {
       if (this.shown < total) this.shown = total;
       else { this.queue.shift(); this.shown = 0; this.age = 0; }
       return;

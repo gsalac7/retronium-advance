@@ -24,6 +24,14 @@ import { createSfxEditor } from './editors/sfx.js';
 import { EXAMPLES } from './examples/index.js';
 import { exportHtml } from './export.js';
 import { API_DOCS, API_GROUPS, signature } from './help/api-docs.js';
+import { loadSettings, applySettings, mountSettings, saveSettings } from './settings.js';
+import { createDevice, SHELLS, FILTERS } from './device.js';
+import { BootScreen } from './console/boot-screen.js';
+import { Achievements } from './achievements.js';
+
+// The look (theme, window style, fonts) is applied before anything is drawn.
+const settings = loadSettings();
+applySettings(settings);
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -33,11 +41,13 @@ const gfx = new Gfx(canvas);
 const input = new Input();
 const sound = new Sound();
 input.attach(window);
+input.attachPointer(canvas);   // mouse and touch over the game screen
 
 let cart = emptyCart('my game');
 let projectId = null;
 let dirty = false;
 let saveTimer = null;
+let loadingCart = false;   // true while a project is being opened (editors may report changes then)
 let problems = [];       // crashes: { message, file, line, hint }
 let logs = [];
 let pane = 'output';
@@ -45,18 +55,46 @@ let activeTab = 'code';
 
 const runtime = new Runtime({
   gfx, input, sound,
-  onError: (e) => { problems = [e]; editors.code.setError(e); setPane('output'); renderProject(); },
+  onError: (e) => { hadCrash = true; problems = [e]; editors.code.setError(e); setPane('output'); renderProject(); },
   onLog: (text) => { logs.push(text); if (logs.length > 300) logs.shift(); if (pane === 'output') renderPane(); },
   onState: (on) => {
     $('#btn-stop').disabled = !on;
     $('#btn-pause').disabled = !on;
     $('#btn-step').disabled = true;
     $('#btn-pause').textContent = 'Pause';
-    $('#screen-idle').hidden = true;
+    showIdle(false);
+    device.setRunning(on);
     input.enabled = on && document.activeElement === canvas;
     if (!on) sound.setRam(cart);
   },
 });
+
+// ---------- the handheld, its start-up screen and the trophies ----------
+
+const device = createDevice({
+  input, canvas, gfx,
+  // START (on screen or on a gamepad) or the power light runs the game. The game should not
+  // also see that same press of START, so it is ignored until the button is let go.
+  onRun: () => { run(); input.ignoreUntilReleased('start'); },
+  onStop: () => stop(),
+});
+const idleCard = $('#screen-idle');
+$('#device-slot').replaceWith(device.el);
+device.screenWrap.id = 'screen-wrap';
+device.screenWrap.append(idleCard);
+device.setShell(settings.shell);
+device.setFilter(settings.filter);
+
+const boot = new BootScreen(gfx);
+/** Nothing is running: show the start-up animation (or a plain card if it is switched off). */
+function showIdle(on) {
+  if (on && settings.bootScreen) { $('#screen-idle').hidden = true; boot.start(); return; }
+  boot.stop();
+  $('#screen-idle').hidden = !on;
+}
+
+const awards = new Achievements((a) => { toast(`★ Trophy: ${a.title}`, 'good'); renderAwardCount(); });
+function renderAwardCount() { $('#award-count').textContent = `${awards.count}/${awards.total}`; }
 
 // ---------- small UI helpers ----------
 
@@ -130,6 +168,12 @@ const app = {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, 700);
     if (what !== 'code') sound.invalidate();
+    if (!loadingCart) {
+      const id = { art: 'first-art', maps: 'first-map', music: 'first-song', sfx: 'first-sfx' }[what];
+      if (id) awards.unlock(id);
+      if (what === 'code') codeEdited = true;
+      if (cart.anims.length) awards.unlock('first-anim');
+    }
     if (what !== 'code' || app._filesDirty) scheduleProjectRender();
   },
   open(tab, ref) { openTab(tab, ref); },
@@ -188,8 +232,9 @@ function setCart(next, id = null) {
   problems = []; logs = [];
   sound.setRam(cart);
   $('#project-name').value = cart.name;
-  $('#screen-idle').hidden = false;
-  for (const ed of Object.values(editors)) ed.load();
+  showIdle(true);
+  loadingCart = true;
+  try { for (const ed of Object.values(editors)) ed.load(); } finally { loadingCart = false; }
   editors.code.setError(null);
   openTab(activeTab);
   renderPane();
@@ -217,6 +262,7 @@ function downloadProject() {
   const safe = cart.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'project';
   download(safe + CART_EXT, JSON.stringify(toJSON(cart)));
   toast('Project file saved to your downloads', 'good');
+  awards.unlock('saved-file');
 }
 
 async function newProject() {
@@ -255,7 +301,7 @@ function showExamples() {
   grid.replaceChildren(...EXAMPLES.map((ex) => h('div.card', {
     onclick: async () => {
       await saveNow();
-      try { setCart(ex.build()); m.close(); openTab('code'); toast(`Opened "${ex.title}". Press Run!`, 'good'); } catch (e) { console.error(e); toast('That example failed to load: ' + e.message, 'bad'); }
+      try { setCart(ex.build()); awards.unlock('first-example'); if (awards.remember('examples', ex.id) >= EXAMPLES.length) awards.unlock('all-examples'); m.close(); openTab('code'); toast(`Opened "${ex.title}". Press Run!`, 'good'); } catch (e) { console.error(e); toast('That example failed to load: ' + e.message, 'bad'); }
     },
   }, h('b', {}, ex.title), h('span.hint', {}, ex.blurb), h('div.tags', {}, (ex.tags || []).map((t) => h('span.tag', {}, t))))));
 }
@@ -266,6 +312,7 @@ async function exportGame() {
     const safe = cart.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'game';
     download(safe + '.html', html, 'text/html');
     toast('Game exported: one .html file you can put on any website', 'good');
+    awards.unlock('exported');
   } catch (e) {
     console.error(e);
     toast('Export failed: ' + e.message, 'bad');
@@ -283,21 +330,75 @@ async function exportGame() {
 
 // ---------- running the game ----------
 
+let hadCrash = false;     // did the last run end in an error?
+let codeEdited = false;   // has any code been changed in this visit?
+
 function run() {
   problems = []; logs = [];
   editors.code.setError(null);
   runtime.stop();
   sound._ensure();          // this click is what allows the browser to make sound
+  const crashedBefore = hadCrash;
   const ok = runtime.boot(cart);
   renderPane();
   renderProject();
-  if (ok) { canvas.focus(); input.enabled = true; }
+  if (ok) {
+    canvas.focus(); input.enabled = true;
+    awards.unlock('first-run');
+    if (codeEdited) awards.unlock('first-edit');
+    if (cart.files.filter((f) => f.name.endsWith('.js')).length >= 3) awards.unlock('many-files');
+    // a crash last time and a clean second of play this time: the bug is fixed
+    if (crashedBefore) setTimeout(() => { if (runtime.running && !problems.length) { awards.unlock('bug-fixed'); hadCrash = false; } }, 1000);
+  }
 }
 
 function stop() {
   runtime.stop();
-  $('#screen-idle').hidden = false;
+  showIdle(true);
 }
+
+// ---------- settings: themes, colours, fonts ----------
+
+// Extra choices the handheld adds to Settings > Console (shell colours, screen filters).
+const settingsExtras = {
+  shells: Object.fromEntries(SHELLS.map(([k, color]) => [k, { label: k, color }])),
+  filters: Object.fromEntries(FILTERS.map(([k, label]) => [k, { label }])),
+};
+const settingsHooks = [(key) => {
+  if (key === 'shell') device.setShell(settings.shell);
+  if (key === 'filter') device.setFilter(settings.filter);
+  if (key === 'volume') { sound.setVolume(settings.volume); $('#volume').value = settings.volume; }
+  if (key === 'bootScreen' && !runtime.running) showIdle(true);
+}];      // (key) => void, called after a setting changes
+function openSettings() {
+  const body = h('div');
+  const m = modal([h('h2', {}, 'Settings'), body, h('div.actions', {}, h('button.btn.primary', { onclick: () => m.close() }, 'Done'))], { wide: true });
+  mountSettings(body, settings, {
+    ...settingsExtras,
+    onChange: (key) => {
+      if (key === 'copied') toast('Colours copied. Paste them in Settings on another computer.', 'good');
+      else if (key === 'paste-failed') toast('That does not look like copied colours.', 'bad');
+      for (const fn of settingsHooks) fn(key);
+    },
+  });
+}
+$('#btn-settings').addEventListener('click', openSettings);
+sound.setVolume(settings.volume);
+$('#volume').value = settings.volume;
+$('#volume').addEventListener('input', (e) => { settings.volume = +e.target.value; sound.setVolume(settings.volume); saveSettings(settings); });
+
+// ---------- trophies ----------
+
+$('#btn-awards').addEventListener('click', () => {
+  const body = h('div');
+  body.innerHTML = awards.listHtml();
+  const m = modal([h('h2', {}, `Trophies · ${awards.count} of ${awards.total}`),
+    h('p', {}, 'Little badges for things you have tried. None of them need you to be good at games.'), body,
+    h('div.actions', {}, h('button.btn.primary', { onclick: () => m.close() }, 'Close'))], { wide: true });
+});
+renderAwardCount();
+// editors that draw on canvases (piano roll, sound graphs) repaint in the new colours
+window.addEventListener('rna-theme', () => { try { editors[activeTab]?.show(); } catch { /* not built yet */ } });
 
 $('#btn-run').addEventListener('click', run);
 $('#btn-run2').addEventListener('click', run);
@@ -337,7 +438,23 @@ setInterval(() => {
   const s = runtime.stats;
   $('#stat').textContent = runtime.running ? `${s.fps} fps · ${(s.updateMs + s.drawMs).toFixed(1)} ms` : (input.padName ? 'gamepad ready' : '');
   if (runtime.running && pane === 'output' && runtime.watches.size) renderPane();
+  // the gamepad light, and trophies for things a running game did
+  const pad = $('#pad-status');
+  pad.textContent = input.padName ? 'gamepad ready · START runs' : 'no gamepad';
+  pad.classList.toggle('on', !!input.padName);
+  if (runtime.running) {
+    if (runtime.watches.size || logs.length) awards.unlock('used-watch');
+    if (input.device === 'pad' && input.padName) awards.unlock('used-pad');
+    if (input.pointerUsed) awards.unlock('used-mouse');
+    try { if (localStorage.getItem(`rna.save.${cart.name}`)) awards.unlock('saved-progress'); } catch { /* no storage */ }
+  }
 }, 400);
+// Pressing anything on a gamepad hands the controls to the running game, even if you had
+// clicked into an editor (unless a dialog is open or you are typing).
+setInterval(() => {
+  if (!runtime.running || document.activeElement === canvas || document.querySelector('.backdrop')) return;
+  if (input.pads().any && !isEditable(document.activeElement)) canvas.focus();
+}, 120);
 window.addEventListener('gamepadconnected', (e) => toast(`Gamepad connected: ${e.gamepad.id.split('(')[0].trim()}`, 'good'));
 
 // ---------- the panel under the screen ----------

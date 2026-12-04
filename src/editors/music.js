@@ -21,7 +21,7 @@ import {
   CHANNELS, PATTERN_ROWS, PATTERN_COUNT, SONG_COUNT, FX_NAMES, cellIndex, newInstrument,
 } from '../console/specs.js';
 import { songUsed } from '../cart.js';
-import { T, instColor, fitCanvas, midiName, isBlack, isTyping, trackActive, KEY_NOTES, gesture } from './music-util.js';
+import { T, tint, instColor, fitCanvas, midiName, isBlack, isTyping, trackActive, KEY_NOTES, gesture } from './music-util.js';
 import {
   notesOf, placeNote, removeNote, setLength, transpose, patternUsed, channelUsed,
   copyChannel, pasteChannel, copyPattern, pastePattern, CH_BYTES,
@@ -431,7 +431,7 @@ export function createMusicEditor(app) {
   function gridLines(c, hgt, faint = true) {
     for (let r = 0; r <= ROWS; r++) {
       if (!faint && r % 4) continue;
-      c.fillStyle = r % 16 === 0 ? T.lineStrong : r % 4 === 0 ? T.line : 'rgba(216,201,173,0.45)';
+      c.fillStyle = r % 16 === 0 ? T.lineStrong : r % 4 === 0 ? T.line : tint('line', 0.45);
       c.fillRect(Math.round(r * cellW), 0, 1, hgt);
     }
   }
@@ -480,13 +480,13 @@ export function createMusicEditor(app) {
       const y = (HI - m) * ROW_H;
       c.fillStyle = isBlack(m) ? T.panel2 : T.white;
       c.fillRect(GUT, y, gridW, ROW_H);
-      c.fillStyle = m % 12 === 0 ? T.lineStrong : 'rgba(216,201,173,0.5)';
+      c.fillStyle = m % 12 === 0 ? T.lineStrong : tint('line', 0.5);
       c.fillRect(GUT, y + ROW_H - 1, gridW, 1);
     }
     c.save(); c.translate(GUT, 0); gridLines(c, H); c.restore();
 
     // the other channels, faintly, so you can see what you are playing along with
-    c.fillStyle = 'rgba(58,47,40,0.13)';
+    c.fillStyle = tint('ink', 0.13);
     for (let ch = 0; ch < CHANNELS; ch++) {
       if (ch === S.ch) continue;
       for (const n of notesOf(pt(), S.pat, ch)) {

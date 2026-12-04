@@ -19,6 +19,9 @@
   --ink-faint: #a39483;
   --accent: #c8553d;       /* terracotta: primary actions, selection */
   --accent-ink: #fff8ee;
+  --accent-deep: #a8432e;   /* borders and hover of accent buttons */
+  --danger: #a03324;
+  --field: #fffdf8;         /* text boxes and other things you type or draw in */
   --accent-soft: #f3d5c8;
   --good: #5f8f5b;         /* sage */
   --gold: #d49a2a;
@@ -69,12 +72,12 @@ canvas { image-rendering: pixelated; }
 .btn:hover { background: var(--panel-2); }
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: 0.45; cursor: default; }
-.btn.primary { background: var(--accent); border-color: #a8432e; color: var(--accent-ink); font-weight: 600; }
-.btn.primary:hover { background: #b84a34; }
+.btn.primary { background: var(--accent); border-color: var(--accent-deep); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { background: var(--accent-deep); }
 .btn.quiet { border-color: transparent; background: transparent; }
 .btn.quiet:hover { background: var(--panel-2); }
 .btn.small { padding: 2px 8px; font-size: 12px; }
-.btn.danger { color: #a03324; }
+.btn.danger { color: var(--danger); }
 .btn.on { background: var(--accent-soft); border-color: var(--accent); }
 
 /* square tool buttons (pencil, fill...): toggle with .on */
@@ -84,7 +87,7 @@ canvas { image-rendering: pixelated; }
   background: var(--panel); border: 1px solid var(--line); color: var(--ink);
 }
 .tool:hover { background: var(--panel-2); }
-.tool.on { background: var(--accent); border-color: #a8432e; color: var(--accent-ink); }
+.tool.on { background: var(--accent); border-color: var(--accent-deep); color: var(--accent-ink); }
 .tool svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* segmented control: <div class="seg"><button class="on">A</button><button>B</button></div> */
@@ -96,7 +99,7 @@ canvas { image-rendering: pixelated; }
 
 .field { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); font-size: 13px; }
 .field input[type='text'], .field input[type='number'], .field select, input.text, select.text {
-  background: #fffdf8; border: 1px solid var(--line-strong); border-radius: 5px; padding: 3px 7px; color: var(--ink); min-width: 0;
+  background: var(--field); border: 1px solid var(--line-strong); border-radius: 5px; padding: 3px 7px; color: var(--ink); min-width: 0;
 }
 .field input[type='number'] { width: 64px; }
 input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -140,13 +143,13 @@ kbd {
 }
 .brand { display: flex; align-items: baseline; gap: 7px; font-family: var(--serif); font-size: 19px; font-weight: 700; letter-spacing: 0.01em; }
 .brand .adv { color: var(--accent); font-style: italic; }
-.brand-mark { width: 22px; height: 15px; border-radius: 4px; background: var(--accent); align-self: center; position: relative; box-shadow: inset 0 0 0 2px #a8432e; }
-.brand-mark::after { content: ''; position: absolute; inset: 3px 5px; background: #ffe9c9; border-radius: 1px; }
+.brand-mark { width: 22px; height: 15px; border-radius: 4px; background: var(--accent); align-self: center; position: relative; box-shadow: inset 0 0 0 2px var(--accent-deep); }
+.brand-mark::after { content: ''; position: absolute; inset: 3px 5px; background: var(--accent-ink); border-radius: 1px; }
 .project-name {
   font: 600 15px var(--serif); background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 3px 7px; width: 220px;
 }
 .project-name:hover { border-color: var(--line); }
-.project-name:focus { background: #fffdf8; border-color: var(--line-strong); }
+.project-name:focus { background: var(--field); border-color: var(--line-strong); }
 .save-status { color: var(--ink-faint); font-size: 12px; min-width: 70px; }
 .topbar .spacer { flex: 1; }
 
@@ -199,21 +202,21 @@ kbd {
 /* ---------- the console (right side) ---------- */
 
 .console { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--paper); }
-.device { margin: 12px 12px 8px; padding: 12px; border-radius: 14px; background: #4a3f4c; box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,0.12); flex: none; }
-.screen-wrap { position: relative; background: #000; border-radius: 4px; overflow: hidden; line-height: 0; }
+/* The handheld itself is drawn by css/device.css. */
 #screen { width: 100%; aspect-ratio: 3 / 2; display: block; outline: none; }
 .screen-wrap:focus-within { box-shadow: 0 0 0 2px var(--gold); }
 .screen-idle {
   position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center;
-  color: #e9dcc6; background: #2b2530; line-height: 1.4; text-align: center; font-family: var(--serif);
+  color: #e9dcc6; background: #2b2530; line-height: 1.4; text-align: center; font-family: var(--serif); z-index: 2;
 }
 .screen-idle .big { font-size: 20px; }
 .screen-idle .hint { color: #a99b8c; }
-.device-bar { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
-.device-bar .btn { background: #5d505f; border-color: #6d5f6f; color: #f4ecdd; }
-.device-bar .btn:hover { background: #6d5f6f; }
-.device-bar .btn.primary { background: var(--accent); border-color: #a8432e; }
-.device-bar .stat { margin-left: auto; color: #b9aaba; font: 11px var(--mono); }
+.device-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 12px 8px; flex: none; }
+.device-bar .volume { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-soft); }
+.device-bar .volume input { width: 70px; }
+.device-bar .pad-status { font-size: 11.5px; color: var(--ink-faint); }
+.device-bar .pad-status.on { color: var(--good); font-weight: 600; }
+.device-bar .stat { margin-left: auto; color: var(--ink-soft); font: 11px var(--mono); }
 
 .console-tabs { display: flex; gap: 2px; padding: 0 12px; flex: none; }
 .console-tabs button { border: 0; background: none; padding: 5px 10px; cursor: pointer; color: var(--ink-soft); border-bottom: 2px solid transparent; font-weight: 600; font-size: 13px; }
@@ -221,7 +224,7 @@ kbd {
 .console-tabs .count { background: var(--accent); color: var(--accent-ink); border-radius: 9px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
 .console-body { flex: 1; min-height: 0; overflow: auto; margin: 0 12px 12px; padding: 8px 10px; }
 .console-body .line { font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; border-bottom: 1px dotted var(--line); padding: 1px 0; }
-.problem { border-left: 3px solid var(--accent); background: #fbe9e1; border-radius: 0 6px 6px 0; padding: 7px 10px; margin-bottom: 8px; }
+.problem { border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; padding: 7px 10px; margin-bottom: 8px; }
 .problem .where { font: 600 12.5px var(--mono); color: var(--accent); cursor: pointer; text-decoration: underline; border: 0; background: none; padding: 0; }
 .problem .msg { font: 12.5px var(--mono); margin: 3px 0; }
 .problem .tip { color: var(--ink-soft); font-size: 13px; }
@@ -237,7 +240,7 @@ kbd {
 
 /* ---------- dialogs and toasts ---------- */
 
-.backdrop { position: fixed; inset: 0; background: rgba(58, 47, 40, 0.38); display: flex; align-items: center; justify-content: center; z-index: 100; }
+.backdrop { position: fixed; inset: 0; background: rgba(20, 14, 24, 0.5); display: flex; align-items: center; justify-content: center; z-index: 100; }
 .dialog { background: var(--panel); border-radius: 12px; box-shadow: 0 12px 50px rgba(40, 25, 10, 0.35); padding: 20px 22px; width: min(440px, 92vw); max-height: 88vh; overflow: auto; }
 .dialog.wide { width: min(760px, 94vw); }
 .dialog h2 { font-size: 20px; margin-bottom: 8px; }
@@ -252,7 +255,7 @@ kbd {
 
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
 .shelf .card { padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; text-align: left; }
-.shelf .card:hover { border-color: var(--accent); background: #fffdf8; }
+.shelf .card:hover { border-color: var(--accent); background: var(--field); }
 .shelf .card b { font-family: var(--serif); font-size: 15px; }
 .shelf .card .hint { flex: 1; }
 .shelf .card .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
@@ -282,5 +285,4 @@ kbd {
 }
 @media (max-width: 1000px) {
   .layout { grid-template-columns: 150px minmax(0, 1fr) 300px; }
-  .device { margin: 8px 8px 6px; padding: 8px; }
 }

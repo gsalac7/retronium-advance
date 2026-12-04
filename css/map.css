@@ -79,7 +79,7 @@
 /* tile 0 means "empty": mark it with a small cross so nobody draws in it by mistake */
 .ed-map .sheet .none {
   position: absolute; left: 0; top: 0; width: var(--t); height: var(--t); pointer-events: none;
-  background: linear-gradient(to top right, transparent 44%, #c8553d 44% 56%, transparent 56%);
+  background: linear-gradient(to top right, transparent 44%, var(--accent) 44% 56%, transparent 56%);
 }
 
 /* ---------- status line ---------- */

@@ -18,6 +18,7 @@ export function startPlayer({ canvas, json, touch = null, onError = null }) {
   const input = new Input();
   const sound = new Sound();
   input.attach(window);
+  input.attachPointer(canvas);   // the mouse, and fingers on the screen itself
   input.enabled = true;
   const runtime = new Runtime({
     gfx, input, sound,

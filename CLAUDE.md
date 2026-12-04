@@ -22,6 +22,7 @@ Run `npm test` after any change to the console, the project format or the exampl
 - **A static site with no build step.** Vanilla ES modules loaded by the browser. No frameworks, bundlers or
   runtime dependencies; the only bundled code is CodeMirror in `vendor/`. No server-side anything.
 - **Readable code that teaches.** Every file starts with a header block saying what it is. Comment the *why*.
+- **A console with personality.** The handheld, start-up screen, themes and trophies are part of the product; keep them.
 - **Friendly, warm UI.** Plain-word labels, tooltips, few controls on screen, advanced things tucked away.
   Shared look lives in `css/app.css` (variables + `.btn .tool .seg .field .card .item .well`).
 - **Hardware limits are fixed** in `src/console/specs.js` and described in `docs/console-spec.md`. Don't quietly change them.
@@ -37,6 +38,8 @@ Run `npm test` after any change to the console, the project format or the exampl
   (8 channels, instruments), `input`, `runtime` (game loop + the API handed to games), `modules` (multi-file
   import/export), `font`, `dialog`, `juice`, `collide`.
 - `src/cart.js` the project format (in memory and as JSON). `src/storage.js` IndexedDB shelf.
+- `src/settings.js` themes, the theme editor and fonts (colours are CSS variables; `css/skin.css` is the 16-bit window style).
+  `src/device.js` + `css/device.css` the handheld; `src/console/boot-screen.js` its start-up animation; `src/achievements.js` trophies.
 - `src/app.js` the workshop shell. `src/editors/` one file per tab; `shared.js` documents the editor contract.
 - `src/export.js` + `src/player.js` single-file game export and the editor-less player (`play.html`).
 - `src/examples/` the example games, built in code with `util.js` helpers. Register new ones in `index.js`.

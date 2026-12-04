@@ -18,7 +18,7 @@ Every number on this page lives in `src/console/specs.js`.
 | Sound | 8 channels, 32 instruments (pulse, wavetable, noise, sample), envelopes | 4 fixed channels |
 | Music | 64 patterns × 8 channels × 32 steps, 16 songs | 32 patterns × 4 channels |
 | Sound effects | 64 | 32 |
-| Buttons | D-pad, A, B, L, R, Start, Select; keyboard and gamepad | D-pad, A, B, Start, Select |
+| Buttons | D-pad, A, B, L, R, Start, Select; keyboard and gamepad. Plus a mouse (or a finger) | D-pad, A, B, Start, Select |
 | Code | Up to 64 files that `import` each other; JSON data files | One file |
 | Text | Two fonts: 3 × 5 capitals and 5 × 7 with lowercase | One 3 × 5 font |
 
@@ -124,6 +124,28 @@ Ten buttons: `left` `right` `up` `down` `a` `b` `l` `r` `start` `select`.
 
 A gamepad works as soon as a button on it is pressed. A second gamepad is player 2 (`btn("a", 2)`).
 Exported games and `play.html` also show touch buttons on phones and tablets.
+
+Analogue triggers count as L and R once squeezed about a third of the way.
+
+## Mouse
+
+Games can also read a pointer: the mouse, or a finger on a touch screen.
+
+| | Function | What you get |
+|---|---|---|
+| Position | `mouse()` | `{ x, y, inside }` in screen pixels: x 0-239, y 0-159, however big the screen is shown. `inside` is false when the pointer is off the screen (x and y then stay at the nearest edge). |
+| Position in the world | `mouseworld()` | The same, moved by the current `camera()`. |
+| Buttons | `mbtn(n)` `mbtnp(n)` `mbtnr(n)` | Held, just pressed, just let go. `n` is 0 or `"left"` (the default), 1 or `"right"`, 2 or `"middle"`. |
+| Wheel | `mwheel()` | Steps turned this frame: positive when rolled down (towards you), negative when rolled up. |
+| Pointer picture | `cursor(tile, opts)` | Draws a tile as the pointer and hides the arrow. `cursor(false)` only hides the arrow; `cursor()` brings it back. |
+
+Like the buttons, the mouse is read once per frame, so a click is never missed however quick it is, and `mbtnp()`
+is true for exactly one frame per click. A finger touching the screen is the left button at that spot; when it
+lifts, `inside` turns false. While a game is running, right-clicking the screen does not open the browser's menu
+and the wheel does not scroll the page.
+
+The mouse never changes what `print("{A}")` shows, and not every player has one (a gamepad player on the sofa
+does not), so it is kind to let the buttons do the same job. The *Firefly Jar* example shows one way.
 
 ## Code
 

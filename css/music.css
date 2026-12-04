@@ -11,7 +11,7 @@
 
 .ed-music, .ed-sfx { outline: none; font-size: 13px; }
 .ed-music select, .ed-sfx select, .ed-music input[type='text'], .ed-music input[type='number'], .ed-sfx input[type='text'] {
-  background: #fffdf8; border: 1px solid var(--line-strong); border-radius: 5px; padding: 3px 7px; color: var(--ink); min-width: 0;
+  background: var(--field); border: 1px solid var(--line-strong); border-radius: 5px; padding: 3px 7px; color: var(--ink); min-width: 0;
 }
 .ed-music canvas, .ed-sfx canvas { display: block; image-rendering: auto; touch-action: none; }
 .ed-music .pad, .ed-sfx .pad { padding: 4px 10px 10px; }
@@ -30,8 +30,8 @@
 .mk-val { font: 12px var(--mono); color: var(--ink); min-width: 52px; }
 
 /* the little piano */
-.mk-piano { position: relative; height: 74px; user-select: none; touch-action: none; border: 1px solid var(--line-strong); border-radius: 0 0 6px 6px; overflow: hidden; background: #fffdf8; }
-.mk-key { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--line-strong); background: #fffdf8; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 3px; gap: 1px; }
+.mk-piano { position: relative; height: 74px; user-select: none; touch-action: none; border: 1px solid var(--line-strong); border-radius: 0 0 6px 6px; overflow: hidden; background: var(--field); }
+.mk-key { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--line-strong); background: var(--field); cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 3px; gap: 1px; }
 .mk-key.black { bottom: 40%; background: var(--ink); z-index: 1; border: 0; border-radius: 0 0 3px 3px; }
 .mk-key.down { background: var(--accent-soft); }
 .mk-key.black.down { background: var(--accent); }
@@ -88,7 +88,7 @@
 .mu-ms.on { background: var(--accent); color: var(--accent-ink); }
 .mu-ms.on:nth-child(3) { background: var(--gold); }
 
-.mu-roll { flex: 1; min-height: 120px; overflow-y: auto; overflow-x: hidden; background: #fffdf8; border-bottom: 1px solid var(--line); }
+.mu-roll { flex: 1; min-height: 120px; overflow-y: auto; overflow-x: hidden; background: var(--field); border-bottom: 1px solid var(--line); }
 .mu-rollinner { position: relative; }
 .mu-rollcv { cursor: crosshair; }
 .mu-playhead { position: absolute; top: 0; bottom: 0; background: rgba(212, 154, 42, 0.3); border-left: 2px solid var(--gold); pointer-events: none; }

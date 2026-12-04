@@ -14,7 +14,7 @@
 import { h, UndoStack, clamp } from './shared.js';
 import { SFX_COUNT, SFX_STEPS, SFX_PITCHES, SFX_BASE_NOTE, newSfx } from '../console/specs.js';
 import { sfxUsed } from '../cart.js';
-import { T, instColor, fitCanvas, midiName, isTyping, trackActive, gesture } from './music-util.js';
+import { T, tint, instColor, fitCanvas, midiName, isTyping, trackActive, gesture } from './music-util.js';
 
 const GUT = 34;                 // room for note names left of the graphs
 const PITCH_H = 192, VOL_H = 80;
@@ -265,7 +265,7 @@ export function createSfxEditor(app) {
       c.globalAlpha = 1;
     }
     // everything after the end of the effect is greyed out
-    if (f.len < SFX_STEPS) { c.fillStyle = 'rgba(227,214,189,0.45)'; c.fillRect(GUT + f.len * cellW, 0, gridW - f.len * cellW, hgt); }
+    if (f.len < SFX_STEPS) { c.fillStyle = tint('panel3', 0.45); c.fillRect(GUT + f.len * cellW, 0, gridW - f.len * cellW, hgt); }
     c.fillStyle = T.accent; c.fillRect(Math.min(GUT + gridW - 2, GUT + f.len * cellW - 1), 0, 2, hgt);
   }
 

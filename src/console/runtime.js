@@ -104,6 +104,7 @@ export class Runtime {
       return false;
     }
     this.running = true;
+    this.input.setPlaying?.(true);    // from now on right-click and the wheel over the screen belong to the game
     this.onState(true);
     if (!this._call('init')) return false;
     this.last = performance.now();
@@ -118,6 +119,8 @@ export class Runtime {
     cancelAnimationFrame(this.raf);
     this.sound.quiet?.();
     this.input.reset();
+    this.input.setPlaying?.(false);
+    this.cursorSpr = null;
     if (was) this.onState(false);
   }
 
@@ -164,6 +167,7 @@ export class Runtime {
     if (!ok) return false;
     g.clip();
     this.dialog.draw();
+    this._drawCursor();
     const f = this.sceneFade;
     g.sceneFade = f ? (f.t < FADE_FRAMES / 2 ? f.t / (FADE_FRAMES / 2) : (FADE_FRAMES - f.t) / (FADE_FRAMES / 2)) : 0;
     this.stats.drawMs = performance.now() - t0;
@@ -174,6 +178,16 @@ export class Runtime {
       g.camera(cx, cy);
     }
     return true;
+  }
+
+  // cursor(tile) asked for a picture as the mouse pointer: it goes on top of everything, camera or not.
+  _drawCursor() {
+    const c = this.cursorSpr, m = this.input.mouse;
+    if (!c || !m?.inside) return;
+    const g = this.gfx, cx = g.camX, cy = g.camY;
+    g.camera(0, 0);
+    g.spr(c.tile, m.x - c.hotX, m.y - c.hotY, c.opts);
+    g.camera(cx, cy);
   }
 
   _tick(now) {
@@ -383,6 +397,27 @@ export class Runtime {
       btnp: (b, player) => inp.btnp(b, player),
       btnr: (b, player) => inp.btnr(b, player),
       gamepad: () => inp.device === 'pad',
+
+      // ---- mouse (a finger on a touch screen counts as the left button) ----
+      // where the pointer is, in screen pixels: { x, y, inside }
+      mouse: () => ({ ...inp.mouse }),
+      // the same place in the game world, under the camera as it is set right now
+      mouseworld: () => ({ x: inp.mouse.x + g.camX, y: inp.mouse.y + g.camY, inside: inp.mouse.inside }),
+      mbtn: (n) => inp.mbtn(n),
+      mbtnp: (n) => inp.mbtnp(n),
+      mbtnr: (n) => inp.mbtnr(n),
+      mwheel: () => inp.wheel,
+      // cursor(tile, opts) draws a tile as the pointer; cursor(false) only hides the arrow; cursor() brings it back
+      cursor: (tile, opts) => {
+        if (tile === undefined || tile === null || tile === true) { this.cursorSpr = null; inp.setCursorHidden(false); return; }
+        if (tile !== false && !(Number.isInteger(tile) && tile >= 0)) {
+          throw new Error(`cursor: give it a tile number to use as the pointer, false to hide the arrow, or nothing to get the arrow back (you gave ${JSON.stringify(tile)})`);
+        }
+        if (opts !== undefined && (opts === null || typeof opts !== 'object')) throw new Error('cursor: the 2nd thing is an object of extras, like cursor(40, { hotX: 4, hotY: 4 })');
+        const { hotX = 0, hotY = 0, ...rest } = opts || {};
+        this.cursorSpr = tile === false ? null : { tile, hotX, hotY, opts: rest };
+        inp.setCursorHidden(true);
+      },
 
       ...collisionApi(g),
       // say("Hi!") opens a text box; talking() is true while one is showing

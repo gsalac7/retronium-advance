@@ -61,6 +61,7 @@ Open **Guide** in the app, or read the Markdown directly:
 
 - [Getting started](docs/getting-started.md)
 - [The example games](docs/examples.md)
+- [Themes and settings](docs/settings.md)
 - [Making a bigger game](docs/making-a-game.md) (how to organise an RPG)
 - Editors: [Code](docs/code-editor.md) · [Art](docs/art-editor.md) · [Maps](docs/map-editor.md) · [Music and sound effects](docs/music-editor.md)
 - [Console specification](docs/console-spec.md) · [API reference](docs/api-reference.md) · [Project files](docs/project-files.md)

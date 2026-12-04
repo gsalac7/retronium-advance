@@ -20,6 +20,10 @@ Your work is saved in this browser automatically, a moment after every change. T
 > Projects live in your browser's storage. Clearing site data removes them, so every so often use
 > **Project → Save a project file** to download a backup. See [Project files](project-files.md).
 
+The handheld on the right is real: click its buttons, or use the keyboard, a gamepad or the mouse. With a gamepad plugged in,
+START runs the game. **Settings** (top right) changes the theme, colours, fonts and the handheld's shell; see
+[Themes and settings](settings.md). The ★ beside it counts your trophies.
+
 ## Play something first
 
 Choose **Project → Example games…** and pick one. It opens as a project of your own. Press **Run** (or
@@ -157,7 +161,7 @@ plain-English hint. Click the file name to jump there; the line is highlighted i
 
 ## Where next
 
-- [The example games](examples.md): four games to take apart.
+- [The example games](examples.md): five games to take apart.
 - [Console specification](console-spec.md): what the machine can do.
 - [API reference](api-reference.md): every function, with examples.
 - [Putting it on the web](deploying.md): share a finished game, or host the whole workshop.

@@ -1,0 +1,60 @@
+# Themes and settings
+
+**Settings** (top right of the workshop) changes how the workshop itself looks and feels: its colours, the
+shape of its windows, its lettering, and the handheld the game plays on. None of it changes your game.
+Settings belong to your browser, so every project you open wears the same look.
+
+Everything updates as you click, so there is no Save button: press **Done** when you like what you see.
+
+## Themes
+
+A theme is a set of colours for the whole workshop, the code editor included. Click a swatch to wear it.
+
+| Theme | What it is like |
+|---|---|
+| Advance | deep blue with gold: the default |
+| Crystal | teal and mint |
+| Sakura | light pink and plum |
+| Parchment | warm cream paper with a terracotta accent |
+| Midnight, Paper, Phosphor, Amber, Synthwave, Ocean | the six themes of the first Retromium |
+
+Under the swatches, **Window style** picks the shape of things:
+
+- **16-bit windows**: bevelled frames, raised buttons and pixel lettering for titles, like the menus of a 16-bit console.
+- **Soft paper**: rounded, flat and quiet.
+
+Any theme works with either style. Picking a theme also picks the style it was designed for; change it back if you prefer the other.
+
+## Theme editor
+
+The **Theme editor** page lets you change single colours of the theme you are wearing.
+
+1. Click the little colour box beside a name, such as **Accent** or **Code: keywords**.
+2. Choose a colour. The whole workshop follows while you drag.
+3. A dot appears beside every colour you have changed.
+
+The sample of code underneath shows your code colours together. Three buttons sit below it:
+
+- **Back to the theme's own colours** undoes all your changes.
+- **Copy** puts your colours on the clipboard as a short piece of text. Keep it in a note, or send it to a friend.
+- **Paste** wears colours copied that way.
+
+Picking a different theme on the Themes page starts again from that theme's colours.
+
+## Fonts
+
+- **Code font** and **Size** change the lettering in the Code tab. Picking a font also sets a size that suits it.
+  VT323 and Press Start 2P are pixel fonts; the others are ordinary coding fonts.
+- **Menus, buttons and labels** changes the lettering of the rest of the workshop. *Whatever suits the window style*
+  is the usual choice. *Same as the code font* makes everything match.
+
+All the fonts are stored with the workshop, so they work offline.
+
+## Console
+
+- **Shell colour** recolours the handheld the game plays on.
+- **Looks like** puts a filter over the game screen: sharp pixels, an old TV with scanlines, a handheld screen
+  that smears a little when things move, or four shades of pea green. Filters only change what you see in the
+  workshop; your game and its exported page are not changed.
+- **Volume** is the loudness of games and of the music and sound editors.
+- **Show the start-up animation** turns the power-on screen off or on.

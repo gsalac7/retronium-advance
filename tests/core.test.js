@@ -190,6 +190,112 @@ function init() {
   console.log('project round trip ok,', json.length, 'bytes; empty project is', JSON.stringify(toJSON(emptyCart())).length, 'bytes');
 }
 
+// 7b. The mouse: a fake canvas shown at 2x, a quick click between two ticks, the wheel, the camera.
+{
+  const { gfx, input, rt } = makeRuntime();
+  logs.length = 0; errors.length = 0;
+  const heard = {};
+  const canvas = {
+    width: 240, height: 160, style: {},
+    addEventListener: (type, fn) => { heard[type] = fn; },
+    getBoundingClientRect: () => ({ left: 100, top: 50, width: 480, height: 320 }),
+    setPointerCapture() {},
+  };
+  let prevented = 0;
+  const fire = (type, over = {}) => heard[type]({ clientX: 0, clientY: 0, button: 0, pointerId: 1, pointerType: 'mouse', preventDefault() { prevented++; }, ...over });
+  input.attachPointer(canvas);
+  fire('contextmenu'); fire('wheel', { deltaY: 100 });
+  assert.equal(prevented, 0, 'no game running: right-click and the wheel are left to the page');
+
+  assert.equal(rt.boot(project({ 'main.js': `
+function init() { cursor(false); }
+function update() {
+  const m = mouse(), w = mouseworld();
+  log([m.x, m.y, m.inside, mbtn(), mbtnp(), mbtnr(), mbtn("right"), mbtnp(1), mwheel(), w.x, w.y].join(" "));
+}
+function draw() { cls(0); camera(1000, 500); }` })), true, JSON.stringify(errors));
+  assert.equal(canvas.style.cursor, 'none', 'cursor(false) hides the arrow while the game runs');
+  const tick = () => { assert.ok(rt.step(), JSON.stringify(errors)); return logs[logs.length - 1]; };
+
+  assert.equal(tick(), '0 0 false false false false false false 0 0 0', 'nothing yet');
+  fire('pointermove', { clientX: 100 + 2 * 37 + 1, clientY: 50 + 2 * 21 });       // screen pixel (37, 21)
+  assert.equal(tick(), '37 21 true false false false false false 0 1037 521', 'position in screen pixels, and under the camera');
+  // a click that starts and ends between two ticks still counts, once
+  fire('pointerdown', { clientX: 300, clientY: 150 }); fire('pointerup', { clientX: 300, clientY: 150 });
+  assert.equal(tick(), '100 50 true true true false false false 0 1100 550', 'quick click: held and just pressed for one tick');
+  assert.equal(tick(), '100 50 true false false true false false 0 1100 550', 'then let go');
+  assert.equal(tick(), '100 50 true false false false false false 0 1100 550');
+  // holding: pressed once, then just held; the right button is number 1 (the browser calls it 2)
+  fire('pointerdown', { clientX: 300, clientY: 150, button: 2 });
+  assert.equal(tick(), '100 50 true false false false true true 0 1100 550');
+  assert.equal(tick(), '100 50 true false false false true false 0 1100 550');
+  fire('pointerup', { clientX: 300, clientY: 150, button: 2 });
+  fire('contextmenu'); assert.equal(prevented, 1, 'the right-click menu is held back while a game runs');
+  // the wheel: one notch down, then a small trackpad nudge that adds up over two ticks
+  fire('wheel', { deltaY: 100 });
+  assert.equal(tick().split(' ')[8], '2');
+  fire('wheel', { deltaY: -30 }); assert.equal(tick().split(' ')[8], '0');
+  fire('wheel', { deltaY: -30 }); assert.equal(tick().split(' ')[8], '-1');
+  // off the edge: x and y stay on the screen, inside turns false
+  fire('pointermove', { clientX: 5000, clientY: 10 });
+  assert.equal(tick().split(' ').slice(0, 3).join(' '), '239 0 false');
+  // a finger is the left button, and lifting it leaves the screen
+  fire('pointerdown', { clientX: 120, clientY: 70, pointerType: 'touch', button: 0 });
+  assert.equal(tick().split(' ').slice(0, 5).join(' '), '10 10 true true true');
+  fire('pointerup', { clientX: 120, clientY: 70, pointerType: 'touch', button: 0 });
+  assert.equal(tick().split(' ').slice(0, 6).join(' '), '10 10 false false false true');
+  assert.equal(input.pointerUsed, true); assert.equal(input.device, 'keys', 'the mouse does not change the button names');
+
+  // cursor(tile) draws the tile at the pointer, on top, ignoring the camera
+  const cart = project({ 'main.js': 'function init() { cursor(1, { hotX: 4, hotY: 4 }); }\nfunction draw() { cls(0); camera(300, 300); }' });
+  cart.tiles.fill(3, 64, 128);
+  assert.equal(rt.boot(cart), true, JSON.stringify(errors));
+  fire('pointermove', { clientX: 100 + 2 * 60, clientY: 50 + 2 * 40 });
+  rt.step();
+  assert.equal(gfx.fb[40 * 240 + 60], cart.tilePal[1] * 16 + 3, 'cursor tile under the pointer');
+  assert.equal(gfx.fb[40 * 240 + 70], 0);
+  rt.stop();
+  assert.equal(canvas.style.cursor, '', 'the arrow comes back when the game stops');
+
+  // friendly errors
+  errors.length = 0;
+  rt.boot(project({ 'main.js': 'function update() { mbtn("thumb"); }' })); rt.step();
+  assert.match(errors[0].message, /Unknown mouse button "thumb"/);
+  errors.length = 0;
+  rt.boot(project({ 'main.js': 'function init() { cursor("arrow"); }' }));
+  assert.match(errors[0].message, /cursor: give it a tile number/);
+  console.log('mouse ok: position, quick click, right button, wheel, touch, cursor');
+}
+
+// 7c. Letterboxed full screen (object-fit: contain) and gamepad helpers.
+{
+  const { pointerToScreen, padButtons } = await import('../src/console/input.js');
+  globalThis.getComputedStyle = () => ({ objectFit: 'contain' });
+  // a 240x160 picture inside a 1000x400 box: shown at 600x400 with 200px bars left and right
+  const canvas = { width: 240, height: 160, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 400 }) };
+  assert.deepEqual(pointerToScreen(canvas, 200 + 2.5 * 120, 2.5 * 80), { x: 120, y: 80, inside: true });
+  assert.equal(pointerToScreen(canvas, 100, 200).inside, false, 'the black bars are not the screen');
+  delete globalThis.getComputedStyle;
+
+  const btn = (pressed = false, value = 0) => ({ pressed, value });
+  const pad = { id: 'fake pad', axes: [0, 0.9], buttons: Array.from({ length: 16 }, () => btn()) };
+  pad.buttons[6] = btn(false, 0.8);   // an analogue trigger that never says "pressed"
+  pad.buttons[9] = btn(true, 1);
+  assert.deepEqual(padButtons(pad).sort(), ['down', 'l', 'start']);
+  const realNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [pad] }, configurable: true });
+  const input = new Input();
+  let p = input.pads();
+  assert.ok(p.any && p.start && p.startPressed); assert.equal(input.pads().startPressed, false, 'only once per press');
+  input.ignoreUntilReleased('start');
+  input.reset(); input.update();
+  assert.equal(input.btn('start'), false, 'the press that started the game is hidden from it'); assert.equal(input.btn('l'), true);
+  pad.buttons[9] = btn(); input.update(); pad.buttons[9] = btn(true, 1); input.update();
+  assert.equal(input.btnp('start'), true, 'after letting go, START works again');
+  if (realNav) Object.defineProperty(globalThis, 'navigator', realNav); else delete globalThis.navigator;
+  console.log('letterbox maths, analogue triggers, pads(), ignoreUntilReleased ok');
+}
+
 // 8. Every API function is documented, and nothing documented is missing.
 {
   const names = apiNames();

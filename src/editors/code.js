@@ -38,12 +38,12 @@ const theme = EditorView.theme({
   '.cm-content': { caretColor: 'var(--accent)', padding: '10px 0' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
   '.cm-gutters': { backgroundColor: 'var(--code-bg)', color: 'var(--ink-faint)', borderRight: '1px solid var(--line)' },
-  '.cm-activeLine': { backgroundColor: 'rgba(200, 85, 61, 0.05)' },
-  '.cm-activeLineGutter': { backgroundColor: 'rgba(200, 85, 61, 0.08)', color: 'var(--ink)' },
+  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--accent) 7%, transparent)' },
+  '.cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--ink)' },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':
     { backgroundColor: 'var(--accent-soft) !important' },
   '.cm-matchingBracket': { backgroundColor: 'var(--panel-3)', outline: '1px solid var(--line-strong)' },
-  '.cm-error-line': { backgroundColor: 'rgba(200, 85, 61, 0.2)' },
+  '.cm-error-line': { backgroundColor: 'color-mix(in srgb, var(--danger) 28%, transparent)' },
   '.cm-panels': { backgroundColor: 'var(--panel)', color: 'var(--ink)' },
   '.cm-panels-bottom': { borderTop: '1px solid var(--line)' },
   '.cm-tooltip': { backgroundColor: 'var(--panel)', color: 'var(--ink)', border: '1px solid var(--line-strong)', borderRadius: '6px', boxShadow: 'var(--shadow)' },
@@ -59,7 +59,7 @@ const theme = EditorView.theme({
   '.cm-api-guide .ex span': { color: 'var(--ink-faint)' },
   '.cm-arg-helper': { padding: '2px 8px', fontFamily: 'var(--mono)', fontSize: '12.5px', color: 'var(--syn-punct)' },
   '.cm-arg-helper b': { color: 'var(--accent)', textDecoration: 'underline' },
-  '.cm-searchMatch': { backgroundColor: 'rgba(212, 154, 42, 0.35)' },
+  '.cm-searchMatch': { backgroundColor: 'color-mix(in srgb, var(--gold) 35%, transparent)' },
   '.cm-foldPlaceholder': { backgroundColor: 'var(--panel-2)', color: 'var(--ink-soft)', border: 'none' },
 });
 

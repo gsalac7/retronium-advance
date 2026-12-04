@@ -13,12 +13,28 @@ const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const midiName = (m) => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
 export const isBlack = (m) => [1, 3, 6, 8, 10].includes(((m % 12) + 12) % 12);
 
-// The same warm colours as css/app.css, for drawing on canvases.
-export const T = {
-  paper: '#f4ecdd', panel: '#fbf6ec', panel2: '#efe5d2', panel3: '#e3d6bd', line: '#d8c9ad', lineStrong: '#b9a784',
-  ink: '#3a2f28', inkSoft: '#75665a', inkFaint: '#a39483', accent: '#c8553d', accentSoft: '#f3d5c8', white: '#fffdf8',
-  gold: '#d49a2a',
+// The page's theme colours, for drawing on canvases. They are read from the CSS variables in
+// css/app.css the first time they are needed, and again after the theme changes (settings.js
+// sends a "rna-theme" event), so canvases always match whatever theme is on.
+const CSS_NAMES = {
+  paper: '--paper', panel: '--panel', panel2: '--panel-2', panel3: '--panel-3', line: '--line', lineStrong: '--line-strong',
+  ink: '--ink', inkSoft: '--ink-soft', inkFaint: '--ink-faint', accent: '--accent', accentSoft: '--accent-soft', white: '--field',
+  gold: '--gold',
 };
+let themeCache = null;
+globalThis.addEventListener?.('rna-theme', () => { themeCache = null; });
+function themeColours() {
+  if (!themeCache) {
+    const css = getComputedStyle(document.documentElement);
+    themeCache = {};
+    for (const [k, v] of Object.entries(CSS_NAMES)) themeCache[k] = css.getPropertyValue(v).trim() || '#888';
+  }
+  return themeCache;
+}
+export const T = {};
+for (const k of Object.keys(CSS_NAMES)) Object.defineProperty(T, k, { get: () => themeColours()[k], enumerable: true });
+/** A theme colour with see-through-ness, e.g. tint('line', 0.45). */
+export const tint = (name, alpha) => `color-mix(in srgb, ${T[name]} ${Math.round(alpha * 100)}%, transparent)`;
 
 /** Every instrument slot gets its own colour, so you can tell at a glance what plays a note. */
 export const instColor = (i, alpha = 1) => `hsla(${(i * 47 + 12) % 360}, 52%, ${i % 2 ? 46 : 52}%, ${alpha})`;

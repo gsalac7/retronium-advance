@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="css/art.css">
   <link rel="stylesheet" href="css/map.css">
   <link rel="stylesheet" href="css/music.css">
+  <link rel="stylesheet" href="css/device.css">
+  <link rel="stylesheet" href="css/skin.css">
 </head>
 <body>
   <header class="topbar">
@@ -30,6 +32,8 @@
         <button data-act="export">Export the game as a web page…<span class="sub">one .html file anyone can play</span></button>
       </div>
     </div>
+    <button class="btn quiet" id="btn-awards" title="Trophies: little badges for things you have tried">★ <span id="award-count">0</span></button>
+    <button class="btn quiet" id="btn-settings" title="Themes, colours, fonts and the look of the console">Settings</button>
     <a class="btn quiet" href="docs.html" target="_blank" rel="noopener">Guide</a>
     <button class="btn primary" id="btn-run" title="Run the game (Ctrl/⌘ + Enter)">▶ Run</button>
   </header>
@@ -49,22 +53,23 @@
     </section>
 
     <aside class="console">
-      <div class="device">
-        <div class="screen-wrap" id="screen-wrap">
-          <canvas id="screen" tabindex="0" aria-label="Game screen"></canvas>
-          <div class="screen-idle" id="screen-idle">
-            <div class="big">Press <b>Run</b> to play</div>
-            <div class="hint">240 × 160 · the game appears here</div>
-          </div>
+      <!-- the handheld is built by src/device.js and put here; the game's canvas moves inside it -->
+      <div id="device-slot">
+        <canvas id="screen" tabindex="0" aria-label="Game screen"></canvas>
+        <div class="screen-idle" id="screen-idle" hidden>
+          <div class="big">Press <b>Run</b> to play</div>
+          <div class="hint">240 × 160 · the game appears here</div>
         </div>
-        <div class="device-bar">
-          <button class="btn small primary" id="btn-run2">▶ Run</button>
-          <button class="btn small" id="btn-stop" disabled>■ Stop</button>
-          <button class="btn small" id="btn-pause" disabled>Pause</button>
-          <button class="btn small" id="btn-step" disabled title="While paused: move the game forward one frame">Step</button>
-          <button class="btn small" id="btn-full" title="Play full screen">⛶</button>
-          <span class="stat" id="stat"></span>
-        </div>
+      </div>
+      <div class="device-bar">
+        <button class="btn small primary" id="btn-run2">▶ Run</button>
+        <button class="btn small" id="btn-stop" disabled>■ Stop</button>
+        <button class="btn small" id="btn-pause" disabled>Pause</button>
+        <button class="btn small" id="btn-step" disabled title="While paused: move the game forward one frame">Step</button>
+        <button class="btn small" id="btn-full" title="Play full screen">⛶</button>
+        <label class="volume" title="Volume">♪ <input type="range" id="volume" min="0" max="1" step="0.05"></label>
+        <span class="pad-status" id="pad-status" title="Plug in a gamepad, or press a button on one, to connect it">no gamepad</span>
+        <span class="stat" id="stat"></span>
       </div>
       <div class="console-tabs" id="console-tabs">
         <button data-pane="output" class="on">Output<span class="count" id="problem-count" hidden></span></button>

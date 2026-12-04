@@ -31,6 +31,7 @@ export class Gfx {
     this.lut = new Uint32Array(COLOR_COUNT);  // colour number -> real screen pixel, rebuilt each frame
     this.ram = null;                          // project memory (tiles, colours, maps), set by the runtime
     this.pad = false;                         // true: print("{A}") names the gamepad button, not the key
+    this.filter = '';                         // screen filter: '' (none), 'lcd' or 'dmg' (see setFilter)
     this.reset();
     if (canvas) {
       canvas.width = W;
@@ -68,8 +69,55 @@ export class Gfx {
       // 5 bits -> 8 bits per part; pixels are stored as ABGR on little-endian machines
       lut[i] = ((255 << 24) | ((b * 255 / 31) << 16) | ((g * 255 / 31) << 8) | (r * 255 / 31)) >>> 0;
     }
-    for (let i = 0; i < fb.length; i++) out[i] = lut[fb[i]];
+    if (!this.filter) {
+      for (let i = 0; i < fb.length; i++) out[i] = lut[fb[i]];
+    } else {
+      this._presentFiltered();
+    }
     this.ctx.putImageData(this.image, 0, 0);
+  }
+
+  /**
+   * Screen filters, applied when the frame is shown (the game never knows):
+   *   "none"  the plain picture.
+   *   "crt"   scanlines. Those are drawn by CSS over the canvas, nothing changes here.
+   *   "lcd"   ghosting: each pixel moves only part of the way to its new colour
+   *           every frame, like the slow screens of old handhelds.
+   *   "dmg"   four pea greens, picked by how bright each colour is.
+   */
+  setFilter(name = 'none') {
+    this.filter = name === 'lcd' || name === 'dmg' ? name : '';   // '' = nothing to do in present()
+    this.ghost = null;
+  }
+
+  _presentFiltered() {
+    const { fb, out, lut } = this;
+    if (this.filter === 'dmg') {
+      // Games change colour memory while they run (setpal, fades), so the greens are
+      // chosen from the colours as they are THIS frame: 256 small sums, then the
+      // usual lookup for every pixel.
+      for (let i = 0; i < COLOR_COUNT; i++) {
+        const c = lut[i];
+        const lum = (c & 255) * 77 + ((c >> 8) & 255) * 150 + ((c >> 16) & 255) * 29;   // brightness, 0-65280
+        lut[i] = DMG_GREENS[lum >> 14];
+      }
+      for (let i = 0; i < fb.length; i++) out[i] = lut[fb[i]];
+      return;
+    }
+    // lcd: keep what the screen showed last frame and move 55% of the way to the new picture
+    const n = fb.length;
+    let gh = this.ghost;
+    if (!gh) {
+      gh = this.ghost = new Float32Array(n * 3);
+      for (let i = 0, j = 0; i < n; i++, j += 3) { const c = lut[fb[i]]; gh[j] = c & 255; gh[j + 1] = (c >> 8) & 255; gh[j + 2] = (c >> 16) & 255; }
+    }
+    for (let i = 0, j = 0; i < n; i++, j += 3) {
+      const c = lut[fb[i]];
+      const r = gh[j] += ((c & 255) - gh[j]) * 0.55;
+      const g = gh[j + 1] += (((c >> 8) & 255) - gh[j + 1]) * 0.55;
+      const b = gh[j + 2] += (((c >> 16) & 255) - gh[j + 2]) * 0.55;
+      out[i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+    }
   }
 
   // ---------- internal helpers (screen space) ----------
@@ -508,4 +556,6 @@ export class Gfx {
 }
 
 const NO_OPTS = Object.freeze({});
+// The four greens of the "dmg" filter, darkest first, as ABGR screen pixels.
+const DMG_GREENS = new Uint32Array([0xff0f380f, 0xff306230, 0xff0fac8b, 0xff0fbc9b]);
 const clamp31 = (v) => Math.min(31, Math.max(0, Math.round(+v || 0)));
