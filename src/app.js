@@ -166,6 +166,7 @@ function promptBox({ title, label = '', value = '', confirm = 'OK' }) {
 
 const app = {
   get cart() { return cart; },
+  settings,
   sound,
   toast,
   confirm: confirmBox,
@@ -469,6 +470,7 @@ const settingsHooks = [(key) => {
   if (key === 'filter') device.setFilter(settings.filter);
   if (key === 'volume') { sound.setVolume(settings.volume); $('#volume').value = settings.volume; }
   if (key === 'bootScreen' && !runtime.running) showIdle(true);
+  if (key === 'minimap') editors.code.setMinimap(settings.minimap);
 }];      // (key) => void, called after a setting changes
 function openSettings() {
   const body = h('div');

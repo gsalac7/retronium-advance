@@ -213,6 +213,15 @@ the Code tab, the example boxes in the Guide and the build-along lessons. In a l
 
 If you have never used Vim, leave it off: the editor works like any ordinary text box without it.
 
+## The minimap
+
+Down the right-hand side of the code is the whole file in miniature: every line two pixels tall, in the same colours
+as the code. The lighter band is the part you can see. Click or drag in the map to jump there. A line that stopped the
+game has a mark at its left edge.
+
+In a long file the map slides along as you scroll. When the editor is narrow the map hides itself to leave room for the
+code. To switch it off, untick **Show the minimap** in **Settings → Fonts**.
+
 ## Making room
 
 Drag the thin bars between the project list, the editors and the game screen to resize them. Double-click a bar to

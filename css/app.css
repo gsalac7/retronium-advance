@@ -424,8 +424,10 @@ body.resizing iframe, body.resizing canvas { pointer-events: none; }
 .file-tabs .ftab.err { color: var(--accent); }
 .file-tabs .ftab button { border: 0; background: none; cursor: pointer; color: var(--ink-faint); border-radius: 3px; padding: 0 4px; }
 .file-tabs .ftab button:hover { background: var(--panel-3); color: var(--ink); }
-.code-host { flex: 1; min-height: 0; background: var(--code-bg); }
-.code-host .cm-editor { height: 100%; }
+.code-host { flex: 1; min-height: 0; background: var(--code-bg); display: flex; }
+.code-host .cm-editor { height: 100%; flex: 1; min-width: 0; }
+.code-host .minimap { flex: none; width: 84px; height: 100%; cursor: pointer; image-rendering: pixelated; }
+.code-host .minimap[hidden] { display: none; }
 .code-foot { flex: none; display: flex; gap: 14px; align-items: center; padding: 4px 12px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: 12px; background: var(--panel); }
 .code-foot .err { color: var(--accent); font-weight: 600; cursor: pointer; }
 .data-view { padding: 20px; color: var(--ink-soft); }

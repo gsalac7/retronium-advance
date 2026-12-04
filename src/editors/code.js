@@ -25,6 +25,7 @@ import {
   basicSetup, indentWithTab, javascript, HighlightStyle, syntaxHighlighting, indentUnit, tags as t, vim, Vim,
 } from '../../vendor/codemirror.js';
 import { vimKeysOn, setVimKeys, onVimKeys } from './vim-keys.js';
+import { createMinimap } from './minimap.js';
 import { codeHints } from './code-hints.js';
 import { h } from './shared.js';
 
@@ -196,6 +197,7 @@ export function createCodeEditor(app) {
     EditorView.lineWrapping,
     EditorView.updateListener.of((u) => {
       if (u.selectionSet || u.docChanged) showFoot();
+      if (u.docChanged || u.geometryChanged || u.viewportChanged) minimap?.refresh();
       if (!u.docChanged || loading) return;
       const f = fileOf(current);
       if (!f) return;
@@ -206,6 +208,8 @@ export function createCodeEditor(app) {
   ];
 
   const view = new EditorView({ parent: host, state: EditorState.create({ doc: '' }) });
+  // the whole file in miniature, down the right-hand side (src/editors/minimap.js)
+  const minimap = createMinimap(view, host, { on: app.settings?.minimap !== false });
 
   function stateFor(name) {
     if (!states.has(name)) states.set(name, EditorState.create({ doc: fileOf(name)?.code ?? '', extensions: extensions(name) }));
@@ -226,6 +230,7 @@ export function createCodeEditor(app) {
       const l = doc.line(Math.max(1, Math.min(line, doc.lines)));
       view.dispatch({ selection: { anchor: l.from }, effects: EditorView.scrollIntoView(l.from, { y: 'center' }) });
     }
+    minimap.setError(error && error.file === name ? error.line : null);
     renderTabs();
     showFoot();
     app.fileShown?.(name);
@@ -272,6 +277,8 @@ export function createCodeEditor(app) {
   return {
     el,
     setVim,
+    /** Show or hide the minimap (Settings > Fonts). */
+    setMinimap(on) { minimap.setOn(on); },
     get vim() { return vimOn; },
     show(ref) {
       if (ref?.file) showFile(ref.file, ref.line);
@@ -330,6 +337,7 @@ export function createCodeEditor(app) {
     setError(err) {
       error = err && (err.file || err.line) ? { file: err.file || 'main.js', line: err.line, message: err.message } : null;
       if (current) view.dispatch({ effects: setErrorLine.of(error && error.file === current ? error.line : null) });
+      minimap.setError(error && error.file === current ? error.line : null);
       renderTabs();
       showFoot();
     },

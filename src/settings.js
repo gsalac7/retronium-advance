@@ -51,7 +51,7 @@ function theme(label, t) {
 
 // ---------- the themes ----------
 // The first is the default. "Parchment" is the workshop's quiet paper look;
-// the last six come from the first Retromium.
+// six come from the first Retromium, and the last twelve are in the spirit of fantasy consoles and old machines.
 
 export const THEMES = {
   advance: theme('Advance', {
@@ -120,10 +120,97 @@ export const THEMES = {
     'syn-keyword': '#ff8fa3', 'syn-string': '#a5e86e', 'syn-number': '#ffcf5f', 'syn-comment': '#4f7090',
     'syn-function': '#5fd3ff', 'syn-def': '#ffe7a3', 'syn-property': '#9fd8ff', 'syn-punct': '#8aa8c0',
   }),
+  // ---- palettes in the spirit of fantasy consoles and old machines ----
+  cartridge: theme('Cartridge', {
+    paper: '#1d2b53', panel: '#28386b', 'panel-2': '#33467f', 'panel-3': '#43589c', ink: '#fff1e8', 'ink-soft': '#c2c3c7',
+    accent: '#ff77a8', 'accent-ink': '#2b0a1a', blue: '#29adff', good: '#00e436', gold: '#ffec27', danger: '#ff004d', field: '#141d3a',
+    'code-bg': '#10182f', 'code-ink': '#fff1e8',
+    'syn-keyword': '#ff77a8', 'syn-string': '#00e436', 'syn-number': '#ffa300', 'syn-comment': '#83769c',
+    'syn-function': '#29adff', 'syn-def': '#ffec27', 'syn-property': '#ffccaa', 'syn-punct': '#c2c3c7',
+  }),
+  peasoup: theme('Pea soup', {
+    paper: '#9bbc0f', panel: '#b3cf2a', 'panel-2': '#8bac0f', 'panel-3': '#84a81a', line: '#5f7f16', 'line-strong': '#306230',
+    ink: '#0f380f', 'ink-soft': '#27501f', 'ink-faint': '#4a6f22',
+    accent: '#306230', 'accent-ink': '#d8ee70', 'accent-deep': '#0f380f', 'accent-soft': '#a5c61a',
+    good: '#1f5a1f', gold: '#5a5a0a', blue: '#1f5a4a', danger: '#5a1f0f', field: '#c4dc48',
+    'code-bg': '#c4dc48', 'code-ink': '#0f380f',
+    'syn-keyword': '#0f380f', 'syn-string': '#2a5f4a', 'syn-number': '#5a4a0a', 'syn-comment': '#5f8a2a',
+    'syn-function': '#1f4f1f', 'syn-def': '#3a3a0a', 'syn-property': '#27501f', 'syn-punct': '#3f6a1f',
+  }),
+  arcade: theme('Arcade', {
+    paper: '#08080c', panel: '#14141c', 'panel-2': '#1e1e2a', 'panel-3': '#2c2c3e', ink: '#f4f4f4', 'ink-soft': '#9a9ab0',
+    accent: '#ffd800', 'accent-ink': '#201800', blue: '#3aa0ff', good: '#3ee06a', danger: '#ff3a3a', field: '#000000',
+    'code-bg': '#000000', 'code-ink': '#f0f0f0',
+    'syn-keyword': '#ff3a5a', 'syn-string': '#3ee06a', 'syn-number': '#ffd800', 'syn-comment': '#6a6a80',
+    'syn-function': '#3aa0ff', 'syn-def': '#ff9a2a', 'syn-property': '#c08aff', 'syn-punct': '#a0a0b0',
+  }),
+  dusk: theme('Dusk', {
+    paper: '#2a1a3a', panel: '#3a2450', 'panel-2': '#4a2f63', 'panel-3': '#63407f', ink: '#ffe9d6', 'ink-soft': '#c9a3c0',
+    accent: '#ff8e4f', 'accent-ink': '#2a1005', blue: '#8ab8ff', gold: '#ffd27a', field: '#1f1230',
+    'code-bg': '#1f1230', 'code-ink': '#ffe9d6',
+    'syn-keyword': '#ff7a90', 'syn-string': '#ffd27a', 'syn-number': '#ff8e4f', 'syn-comment': '#8a6a9a',
+    'syn-function': '#8ab8ff', 'syn-def': '#ffc0e0', 'syn-property': '#d0b0ff', 'syn-punct': '#b090b8',
+  }),
+  forest: theme('Forest', {
+    paper: '#14261c', panel: '#1d3628', 'panel-2': '#274634', 'panel-3': '#355c45', ink: '#e8f5dc', 'ink-soft': '#9fbf9a',
+    accent: '#e8c15a', 'accent-ink': '#2a2005', blue: '#7fd0c0', good: '#8fe070', field: '#0e1c14',
+    'code-bg': '#0e1c14', 'code-ink': '#e0f0d4',
+    'syn-keyword': '#ff9f80', 'syn-string': '#b8e070', 'syn-number': '#e8c15a', 'syn-comment': '#5f8068',
+    'syn-function': '#7fd0c0', 'syn-def': '#fff0a8', 'syn-property': '#b0e0c0', 'syn-punct': '#86a890',
+  }),
+  lava: theme('Lava', {
+    paper: '#1c0a0a', panel: '#2c1010', 'panel-2': '#3c1614', 'panel-3': '#55201a', ink: '#ffe6d0', 'ink-soft': '#c08a78',
+    accent: '#ff5a1f', 'accent-ink': '#200800', blue: '#ffa040', gold: '#ffd040', field: '#120505',
+    'code-bg': '#120505', 'code-ink': '#ffdcc0',
+    'syn-keyword': '#ff5a4a', 'syn-string': '#ffc040', 'syn-number': '#ff8a2a', 'syn-comment': '#7a4a40',
+    'syn-function': '#ffb080', 'syn-def': '#fff0b0', 'syn-property': '#ffa0a0', 'syn-punct': '#b08070',
+  }),
+  slate: theme('Slate', {
+    paper: '#20242a', panel: '#2a3038', 'panel-2': '#343b45', 'panel-3': '#444d5a', ink: '#e6eaf0', 'ink-soft': '#9aa4b2',
+    accent: '#7ad0c0', 'accent-ink': '#06241e', blue: '#7ab0ff', field: '#181b20',
+    'code-bg': '#181b20', 'code-ink': '#dde3ea',
+    'syn-keyword': '#e08ac0', 'syn-string': '#a0d080', 'syn-number': '#e8b870', 'syn-comment': '#687482',
+    'syn-function': '#7ab0ff', 'syn-def': '#f0d8a0', 'syn-property': '#a8c8e0', 'syn-punct': '#8894a2',
+  }),
+  cocoa: theme('Cocoa', {
+    paper: '#2a1f1a', panel: '#3a2b24', 'panel-2': '#4a372e', 'panel-3': '#62493c', ink: '#f5e6d3', 'ink-soft': '#c0a48c',
+    accent: '#e8a05a', 'accent-ink': '#2a1605', blue: '#8fc0c8', gold: '#f0d080', field: '#1f1612',
+    'code-bg': '#1f1612', 'code-ink': '#f0e0cc',
+    'syn-keyword': '#f08a70', 'syn-string': '#b8d088', 'syn-number': '#f0c070', 'syn-comment': '#8a7060',
+    'syn-function': '#8fc0c8', 'syn-def': '#ffe8b0', 'syn-property': '#e0c0a0', 'syn-punct': '#a89080',
+  }),
+  grape: theme('Grape soda', {
+    paper: '#241a4a', panel: '#32246a', 'panel-2': '#402e86', 'panel-3': '#553faa', ink: '#f4ecff', 'ink-soft': '#b8a6e8',
+    accent: '#7dffb0', 'accent-ink': '#062a16', blue: '#7ad0ff', gold: '#ffe27a', field: '#1a1238',
+    'code-bg': '#1a1238', 'code-ink': '#f0e8ff',
+    'syn-keyword': '#ff8ad8', 'syn-string': '#7dffb0', 'syn-number': '#ffe27a', 'syn-comment': '#7a68b0',
+    'syn-function': '#7ad0ff', 'syn-def': '#ffd0a0', 'syn-property': '#d0b8ff', 'syn-punct': '#a898d0',
+  }),
+  mint: theme('Mint', {
+    paper: '#dff2e6', panel: '#f4fbf6', 'panel-2': '#cfe8d8', 'panel-3': '#b4d8c2', ink: '#1f3a2e', 'ink-soft': '#557a68',
+    accent: '#16785c', blue: '#2a78b0',
+    'code-bg': '#fafffb', 'code-ink': '#1f3a2e',
+    'syn-keyword': '#b03a6a', 'syn-string': '#2a7a3a', 'syn-number': '#a8601a', 'syn-comment': '#8aa898',
+    'syn-function': '#2a6fb0', 'syn-def': '#6a3fa0', 'syn-property': '#3a5a70', 'syn-punct': '#6a8878',
+  }),
+  frost: theme('Frost', {
+    paper: '#e4ecf6', panel: '#f6f9fd', 'panel-2': '#d4e0ef', 'panel-3': '#bccde2', ink: '#1f2a44', 'ink-soft': '#5a6a8a',
+    accent: '#3a6fd8', blue: '#2a8ab8',
+    'code-bg': '#fbfdff', 'code-ink': '#1f2a44',
+    'syn-keyword': '#a83a8a', 'syn-string': '#2a7a4a', 'syn-number': '#b0601a', 'syn-comment': '#90a0b8',
+    'syn-function': '#2a5fc0', 'syn-def': '#7a3a9a', 'syn-property': '#2a5a78', 'syn-punct': '#6a7890',
+  }),
+  bubblegum: theme('Bubblegum', {
+    paper: '#ffe3f1', panel: '#fff5fa', 'panel-2': '#ffd0e6', 'panel-3': '#f8b4d4', ink: '#4a1f4a', 'ink-soft': '#8a5a88',
+    accent: '#2ab8c8', 'accent-ink': '#04282c', blue: '#5a6fe0',
+    'code-bg': '#fffafd', 'code-ink': '#4a1f4a',
+    'syn-keyword': '#d02a8a', 'syn-string': '#187868', 'syn-number': '#c0601a', 'syn-comment': '#c098b8',
+    'syn-function': '#4a5fd0', 'syn-def': '#8a3ab0', 'syn-property': '#6a4a80', 'syn-punct': '#9a7090',
+  }),
 };
 
 export const SKINS = {
-  pixel: { label: '16-bit windows', hint: 'Bevelled frames and pixel lettering, like a console menu.' },
+  pixel: { label: '16-bit windows', hint: 'Square, flat and chunky, with pixel lettering: a fantasy console that draws its own menus.' },
   soft: { label: 'Soft paper', hint: 'Rounded, quiet and flat.' },
 };
 
@@ -159,7 +246,7 @@ export const EDITABLE = [
 const KEY = 'rna.settings';
 export const DEFAULTS = {
   theme: 'advance', skin: 'pixel', custom: {}, font: 'jetbrains', fontSize: 14, uiFont: 'skin',
-  shell: 'slate', filter: 'none', volume: 0.6, bootScreen: true,
+  shell: 'slate', filter: 'none', volume: 0.6, bootScreen: true, minimap: true,
 };
 
 export function loadSettings() {
@@ -262,6 +349,7 @@ export function mountSettings(el, s, { shells = null, filters = null, vimOpt = n
         <label class="field set-row"><span>Font</span><select data-k="font">${options(FONTS, s.font)}</select></label>
         <label class="field set-row"><span>Size</span><input type="range" min="10" max="26" data-k="fontSize" value="${s.fontSize}"><b data-out="size">${s.fontSize}px</b></label>
         <div class="set-preview"><pre class="set-fontdemo">if (btnp("a")) sfx("coin");   // 0O 1lI {}[]</pre></div>
+        <label class="field set-row"><input type="checkbox" data-k="minimap"${s.minimap !== false ? ' checked' : ''}><span>Show the minimap: the whole file in miniature, beside the code</span></label>
         <div class="section-title">Menus, buttons and labels</div>
         <label class="field set-row"><span>Font</span><select data-k="uiFont">${options(UI_FONTS, s.uiFont)}</select></label>
         <p class="hint">Pixel fonts look the part; plain ones are easier on the eyes for long sessions.</p>

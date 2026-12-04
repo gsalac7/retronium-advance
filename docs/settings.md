@@ -17,10 +17,13 @@ A theme is a set of colours for the whole workshop, the code editor included. Cl
 | Sakura | light pink and plum |
 | Parchment | warm cream paper with a terracotta accent |
 | Midnight, Paper, Phosphor, Amber, Synthwave, Ocean | the six themes of the first Retromium |
+| Cartridge, Pea soup, Arcade | the palettes of fantasy consoles and old machines: navy and pink, four greens, black with bright primaries |
+| Dusk, Forest, Lava, Slate, Cocoa, Grape soda | more dark themes, each with its own mood |
+| Mint, Frost, Bubblegum | more light themes |
 
 Under the swatches, **Window style** picks the shape of things:
 
-- **16-bit windows**: bevelled frames, raised buttons and pixel lettering for titles, like the menus of a 16-bit console.
+- **16-bit windows**: the look of a fantasy console that draws its own menus. Square corners, flat colours, thick outlines, raised buttons and pixel lettering. The Guide's pages keep a plain font so long reading stays easy. If the pixel lettering tires your eyes, pick another font under **Fonts**.
 - **Soft paper**: rounded, flat and quiet.
 
 Any theme works with either style. Picking a theme also picks the style it was designed for; change it back if you prefer the other.
@@ -50,7 +53,7 @@ Picking a different theme on the Themes page starts again from that theme's colo
 
 All the fonts are stored with the workshop, so they work offline.
 
-The same page has **Vim keys in every code box**. Tick it to move and edit the way the Vim editor does in the Code tab,
+The same page has **Show the minimap** (see [the Code page](code-editor.md#the-minimap)) and **Vim keys in every code box**. Tick it to move and edit the way the Vim editor does in the Code tab,
 in the example boxes in the Guide and in the build-along lessons. See [the Code page](code-editor.md#vim-keys).
 
 ## Console
