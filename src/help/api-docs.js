@@ -107,7 +107,7 @@ export const API_DOCS = {
 
   // ---- effects ----
   burst: { group: 'juice', args: ['x', 'y', 'color?', 'count?', 'opts?'], doc: 'A puff of particles at x, y. color can be a list: they change from the first to the last as they fade. opts: { speed, life, gravity, size, angle, spread }.', ex: 'burst(coin.x + 4, coin.y + 4, [6, 5, 4], 12)' },
-  particles: { group: 'juice', args: [], doc: 'Draw the particles now. Only needed to choose when; otherwise they are drawn after draw().', ex: 'layer(0); particles(); print(score, 4, 4)' },
+  particles: { group: 'juice', args: [], doc: 'Draw the particles now. Only needed to choose when; otherwise they are drawn after draw(). They follow whatever camera() is set at that moment, so call it before you reset the camera for the HUD.', ex: 'layer(0); particles(); print(score, 4, 4)' },
   tween: { group: 'juice', args: ['obj', 'to', 'frames?', 'ease?'], doc: 'Slide numbers in obj to new values over some frames (60 = 1 second). ease: "out" (default), "in", "inout", "linear", "back", "bounce", "elastic". Or { ease, delay, then }.', ex: 'tween(menu, { y: 40 }, 30, "back")' },
   ease: { group: 'juice', args: ['t', 'kind?'], doc: 'An eased version of t (0 to 1), for your own smooth movement.', ex: 'y = 100 - ease(timer / 60, "bounce") * 60' },
   shake: { group: 'juice', args: ['amount?', 'frames?'], doc: 'Shake the screen by up to amount pixels (default 3), calming down over frames (default 10).', ex: 'shake(4, 15)' },

@@ -13,7 +13,7 @@ lines to see which file does what. Change a number, press Run again, see what ha
 |---|---|---|---|
 | Hello, Advance | one-screen walkabout | 3 | the basics: sprites, a map, buttons, sound |
 | Skyline Courier | platformer | 8 | scrolling layers, jumping, scenes, saving a best time |
-| Lantern Road | top-down RPG | 16 | many maps, talking, menus, a battle, save games |
+| Lantern Road | top-down RPG | 17 | many maps, talking, menus, a battle, save games |
 | Orbit Garden | arcade | 9 | rotating and scaling sprites, colour tricks, samples |
 
 ## Hello, Advance

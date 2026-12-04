@@ -142,7 +142,7 @@ export class Runtime {
     const t0 = performance.now();
     // a say() box is open: the game waits while the player reads
     const ok = this.dialog.open
-      ? (this.dialog.step(this.input), this._juiceStep())
+      ? (this.dialog.step(this.input), this._fadeIn(), this._juiceStep())
       : this._call('update') && this._sceneUpdate() && this._juiceStep();
     this.stats.updateMs = performance.now() - t0;
     if (ok) this.frame++;
@@ -234,6 +234,13 @@ export class Runtime {
     this.current = obj;
     obj?.init?.();
     return obj;
+  }
+
+  // A say() from a new scene's init() must not leave the screen black behind the box:
+  // the second half of a fade (the fade back in) carries on while the player reads.
+  _fadeIn() {
+    const f = this.sceneFade;
+    if (f?.switched && ++f.t >= FADE_FRAMES) this.sceneFade = null;
   }
 
   _sceneUpdate() {

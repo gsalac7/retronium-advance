@@ -536,7 +536,7 @@ burst(coin.x + 4, coin.y + 4, [6, 5, 4], 12)
 
 ### `particles()`
 
-Draw the particles now. Only needed to choose when; otherwise they are drawn after draw().
+Draw the particles now. Only needed to choose when; otherwise they are drawn after draw(). They follow whatever camera() is set at that moment, so call it before you reset the camera for the HUD.
 
 ```js
 layer(0); particles(); print(score, 4, 4)
