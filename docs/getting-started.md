@@ -20,9 +20,12 @@ Your work is saved in this browser automatically, a moment after every change. T
 > Projects live in your browser's storage. Clearing site data removes them, so every so often use
 > **Project → Save a project file** to download a backup. See [Project files](project-files.md).
 
-The handheld on the right is real: click its buttons, or use the keyboard, a gamepad or the mouse. With a gamepad plugged in,
-START runs the game. **Settings** (top right) changes the theme, colours, fonts and the handheld's shell; see
+The strip under the game screen shows what the game is being told: which device spoke last (keys, gamepad or mouse)
+and which buttons are held. Its lights are buttons too, so you can click them. With a gamepad plugged in,
+START runs the game. **Settings** (top right) changes the theme, colours, fonts and the screen's frame; see
 [Themes and settings](settings.md). The ★ beside it counts your trophies.
+
+Drag the thin bars between the three columns to resize them (double-click a bar to put it back).
 
 ## Play something first
 

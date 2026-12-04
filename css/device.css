@@ -1,198 +1,43 @@
 /* =====================================================================
-   device.css: the handheld around the game screen (see src/device.js)
+   device.css: the frame around the game screen (built by src/device.js)
    ---------------------------------------------------------------------
-   Every size is a share of the width the device is given (--u is 1% of
-   it), so the same handheld fits a 300px column and a 500px one. The
-   controls stop growing at --c so a wide device doesn't get too tall.
-
-   The page's theme colours stop at the shell: the plastic uses its own
-   --body* colours, set per shell colour at the bottom of this file.
-   Load this after app.css. Everything is scoped under .device.
+   A plain monitor: a dark frame, the screen, and a strip of lights that
+   shows which device and which buttons are speaking to the game. The
+   frame's colour comes from data-shell (Settings > Console).
    ===================================================================== */
 
 .device {
-  /* teal, the default shell */
-  --body-light: #5fd0c2; --body: #39ad9f; --body-dark: #26857a; --body-ink: #14403b; --body-btn: #c23b6e;
-  --glass: #23222f;
-  container-type: inline-size;
-  /* undo the plain box app.css used to draw here */
-  padding: 0; background: none; box-shadow: none; border-radius: 0;
-  flex: none; user-select: none; -webkit-user-select: none;
+  --frame: #3b3f58; --frame-dark: #262a40; --frame-ink: #c9cdea; --lit: #ffd166;
+  --u: 4px;
+  margin: 12px 12px 8px; padding: 8px 10px 9px; flex: none;
+  background: linear-gradient(180deg, var(--frame), var(--frame-dark));
+  border: 2px solid color-mix(in srgb, var(--frame-dark) 60%, #000); border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), var(--shadow);
+  color: var(--frame-ink);
 }
-.device .shell {
-  --u: 1cqw;
-  --c: min(1cqw, 3.9px);            /* the unit for the controls */
-  position: relative; padding-top: calc(var(--u) * 3.8);
-  font-family: var(--sans, system-ui, sans-serif);
-}
-.device button { font: inherit; border: 0; padding: 0; margin: 0; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
-.device button:focus-visible { outline: 2px solid #fff8; outline-offset: 2px; }
+.device[data-shell='teal']     { --frame: #39ad9f; --frame-dark: #257f74; --frame-ink: #0c332e; --lit: #fff2a0; }
+.device[data-shell='cherry']   { --frame: #d8424f; --frame-dark: #a52b37; --frame-ink: #3a0c14; --lit: #fff2a0; }
+.device[data-shell='plum']     { --frame: #7a4bb0; --frame-dark: #553087; --frame-ink: #eadcff; --lit: #ffd166; }
+.device[data-shell='lemon']    { --frame: #f7cf3a; --frame-dark: #d2a41a; --frame-ink: #4a3206; --lit: #d8424f; }
+.device[data-shell='lime']     { --frame: #8fcf3e; --frame-dark: #63a023; --frame-ink: #1a3209; --lit: #fff8c0; }
+.device[data-shell='pearl']    { --frame: #e6e1d5; --frame-dark: #bfb8a8; --frame-ink: #4a4558; --lit: #c8553d; }
+.device[data-shell='graphite'] { --frame: #2e2b38; --frame-dark: #1b1922; --frame-ink: #a8a2bc; --lit: #4fb0e8; }
+.device[data-shell='ice']      { --frame: #8fb8e8; --frame-dark: #5f86c0; --frame-ink: #10284a; --lit: #ffffff; }
 
-/* ---------- the plastic body ---------- */
-.device .body {
-  position: relative;
-  padding: calc(var(--u) * 3.6) calc(var(--u) * 3.6) calc(var(--u) * 4.4);
-  border-radius: calc(var(--u) * 8) calc(var(--u) * 8) calc(var(--u) * 15) calc(var(--u) * 15) / calc(var(--u) * 7) calc(var(--u) * 7) calc(var(--u) * 12) calc(var(--u) * 12);
-  background:
-    radial-gradient(120% 60% at 30% 0%, rgba(255,255,255,0.28), rgba(255,255,255,0) 60%),
-    linear-gradient(168deg, var(--body-light) 0%, var(--body) 38%, var(--body-dark) 100%);
-  box-shadow:
-    inset 0 1.5px 0 rgba(255,255,255,0.45),
-    inset 0 calc(var(--u) * -1.6) calc(var(--u) * 2.4) rgba(0,0,0,0.22),
-    inset calc(var(--u) * 0.8) 0 calc(var(--u) * 1.6) rgba(255,255,255,0.10),
-    inset calc(var(--u) * -0.8) 0 calc(var(--u) * 1.6) rgba(0,0,0,0.10),
-    0 2px 3px rgba(40, 25, 15, 0.25),
-    0 calc(var(--u) * 1.6) calc(var(--u) * 4) rgba(40, 25, 15, 0.22);
-  transition: background 0.3s;
-}
+/* ---------- the strip above the screen ---------- */
+.device .frame-top { display: flex; align-items: center; gap: 10px; padding: 0 2px 6px; }
+.device .power { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: inherit; cursor: pointer; padding: 2px 4px; border-radius: 4px; font: 700 9px var(--sans); letter-spacing: 0.1em; }
+.device .power:hover { background: rgba(0, 0, 0, 0.15); }
+.device .led { width: 8px; height: 8px; border-radius: 50%; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.5); }
+.device.running .led { background: #6dff7a; box-shadow: 0 0 6px #6dff7a; }
+.device .brand { font: 700 11px var(--display, var(--sans)); letter-spacing: 0.06em; flex: 1; text-align: center; display: block; text-shadow: none; }
+.device .brand span { font: italic 600 12px var(--serif); letter-spacing: 0; opacity: 0.85; }
+.device .bezel-label { font: 10px var(--mono); opacity: 0.7; }
 
-/* ---------- L and R, tucked behind the top corners ---------- */
-.device .shoulder {
-  position: absolute; top: 0; width: calc(var(--u) * 25); height: calc(var(--u) * 9);
-  background: linear-gradient(180deg, #d9d6df 0%, #a9a5b3 55%, #807c8c 100%);
-  box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.7), 0 1px 2px rgba(0,0,0,0.3);
-  color: rgba(40, 36, 52, 0.75); font-weight: 700; font-size: max(8px, calc(var(--u) * 2.2));
-  line-height: 1; text-align: center;
-  box-sizing: border-box; padding-bottom: calc(var(--u) * 5.6);   /* keeps the letter on the part that shows */
-  transition: transform 0.05s;
-}
-.device .shoulder.l { left: calc(var(--u) * 2.5); border-radius: calc(var(--u) * 6) calc(var(--u) * 2) 0 0 / calc(var(--u) * 5) calc(var(--u) * 2) 0 0; padding-right: calc(var(--u) * 6); }
-.device .shoulder.r { right: calc(var(--u) * 2.5); border-radius: calc(var(--u) * 2) calc(var(--u) * 6) 0 0 / calc(var(--u) * 2) calc(var(--u) * 5) 0 0; padding-left: calc(var(--u) * 6); }
-.device .shoulder.pressed { transform: translateY(calc(var(--u) * 1.3)); filter: brightness(0.82); }
-
-/* ---------- the dark glass around the screen ---------- */
-.device .bezel {
-  background: linear-gradient(170deg, #34323f 0%, var(--glass) 45%, #1a1924 100%);
-  border-radius: calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 7) calc(var(--u) * 7) / calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 5) calc(var(--u) * 5);
-  padding: calc(var(--u) * 1.6) calc(var(--u) * 4) calc(var(--u) * 1.8);
-  box-shadow:
-    inset 0 0 0 1px rgba(0,0,0,0.5),
-    inset 0 2px 5px rgba(0,0,0,0.5),
-    0 1px 0 rgba(255,255,255,0.35),
-    0 -1px 0 rgba(0,0,0,0.18);
-}
-.device .bezel-top {
-  display: flex; align-items: center; justify-content: space-between;
-  height: calc(var(--u) * 4); margin-bottom: calc(var(--u) * 1);
-  font-size: max(6.5px, calc(var(--u) * 1.75)); font-weight: 700; letter-spacing: 0.14em; line-height: 1;
-  color: #807c96; white-space: nowrap;
-}
-.device .power { display: flex; align-items: center; gap: calc(var(--u) * 1.3); background: none; color: inherit; letter-spacing: inherit; font-weight: inherit; }
-.device .led {
-  width: calc(var(--u) * 1.9); height: calc(var(--u) * 1.9); min-width: 5px; min-height: 5px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #7a2a3c, #3a0f1c);
-  box-shadow: inset 0 0 1px rgba(0,0,0,0.6);
-  transition: background 0.2s, box-shadow 0.2s;
-}
-.device.running .led {
-  background: radial-gradient(circle at 35% 30%, #d6ffb0, #5fe04a 45%, #2a9a2a);
-  box-shadow: 0 0 calc(var(--u) * 1.6) #6cf05a, 0 0 calc(var(--u) * 0.5) #b8ff9a;
-}
-.device .bezel-label {
-  background: linear-gradient(90deg, #f0707a, #f7c23a, #7fd05a, #5fb8f0, #b68ae0);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-
-.device .screen-wrap {
-  position: relative; background: #000; line-height: 0; overflow: hidden;
-  border-radius: calc(var(--u) * 0.8);
-  box-shadow: 0 0 0 1px #0b0a10, 0 1px 0 1px rgba(255,255,255,0.07);
-}
-.device .screen-wrap:focus-within { box-shadow: 0 0 0 2px #d49a2a; }
-.device .screen-wrap canvas { display: block; width: 100%; aspect-ratio: 3 / 2; image-rendering: pixelated; outline: none; }
-
-.device .brand {
-  margin-top: calc(var(--u) * 1.5); text-align: center; line-height: 1;
-  font-size: max(8px, calc(var(--u) * 2.9)); font-weight: 800; font-style: italic; letter-spacing: 0.2em;
-  color: #c9c6d6; text-shadow: 0 1px 0 rgba(0,0,0,0.6);
-}
-.device .brand span {
-  font-family: var(--serif, Georgia, serif); font-weight: 400; letter-spacing: 0.04em; text-transform: none;
-  font-size: 1.2em; margin-left: 0.35em; color: #f2d98a;
-}
-
-/* ---------- controls ---------- */
-.device .controls {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: calc(var(--c) * 3.4) calc(var(--u) * 2.4) 0;
-}
-.device [data-btn].pressed { filter: brightness(0.8); }
-.device .dpad button.pressed { filter: none; background: linear-gradient(160deg, #8a87a0, #55536a); }   /* dark plastic can't get darker: it lights up instead */
-
-.device .dpad {
-  position: relative; width: calc(var(--c) * 25.5); height: calc(var(--c) * 25.5); flex: none;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,0,0,0.20) 0 62%, rgba(0,0,0,0) 70%);   /* the dish it sits in */
-}
-.device .dpad button, .device .dpad .center {
-  position: absolute; width: 33.34%; height: 33.34%;
-  background: linear-gradient(160deg, #4a4856, #2a2933 55%, #1d1c25);
-  box-shadow: 0 calc(var(--c) * 0.5) calc(var(--c) * 0.5) rgba(0,0,0,0.35);
-}
-.device .dpad .up    { left: 33.33%; top: 0;    border-radius: 22% 22% 0 0; box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.22), inset 1px 0 0 rgba(255,255,255,0.10), 0 calc(var(--c) * 0.5) calc(var(--c) * 0.5) rgba(0,0,0,0.35); }
-.device .dpad .down  { left: 33.33%; bottom: 0; border-radius: 0 0 22% 22%; box-shadow: inset 0 -2px 0 rgba(0,0,0,0.4), 0 calc(var(--c) * 0.6) calc(var(--c) * 0.5) rgba(0,0,0,0.4); }
-.device .dpad .left  { left: 0; top: 33.33%;    border-radius: 22% 0 0 22%; box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.18), 0 calc(var(--c) * 0.6) calc(var(--c) * 0.5) rgba(0,0,0,0.4); }
-.device .dpad .right { right: 0; top: 33.33%;   border-radius: 0 22% 22% 0; box-shadow: inset -1.5px -1.5px 0 rgba(0,0,0,0.4), inset 0 1.5px 0 rgba(255,255,255,0.14), 0 calc(var(--c) * 0.6) calc(var(--c) * 0.5) rgba(0,0,0,0.4); }
-.device .dpad .center { left: 33.33%; top: 33.33%; box-shadow: none; background: radial-gradient(circle, #1d1c25 0 30%, #2e2d38 34%); }
-/* a little arrow pressed into each arm */
-.device .dpad button::after {
-  content: ''; position: absolute; left: 50%; top: 50%; width: 0; height: 0;
-  border: calc(var(--c) * 1.5) solid transparent; opacity: 0.35;
-}
-.device .dpad .up::after    { border-bottom-color: #000; transform: translate(-50%, -85%); }
-.device .dpad .down::after  { border-top-color: #000;    transform: translate(-50%, -15%); }
-.device .dpad .left::after  { border-right-color: #000;  transform: translate(-85%, -50%); }
-.device .dpad .right::after { border-left-color: #000;   transform: translate(-15%, -50%); }
-.device .dpad .up.pressed    { transform: translateY(1.5px); }
-.device .dpad .down.pressed  { transform: translateY(1.5px); }
-.device .dpad .left.pressed  { transform: translate(1px, 1px); }
-.device .dpad .right.pressed { transform: translate(-1px, 1px); }
-
-.device .ab { display: flex; align-items: flex-start; gap: calc(var(--c) * 2.6); flex: none; transform: rotate(-20deg); margin-right: calc(var(--c) * 1); }
-.device .ab button {
-  width: calc(var(--c) * 12.5); height: calc(var(--c) * 12.5); border-radius: 50%;
-  background:
-    radial-gradient(circle at 34% 28%, rgba(255,255,255,0.5), rgba(255,255,255,0) 46%),
-    radial-gradient(circle at 60% 70%, rgba(0,0,0,0.28), rgba(0,0,0,0) 60%),
-    var(--body-btn);
-  color: rgba(255,255,255,0.72); font-weight: 800; font-size: max(9px, calc(var(--c) * 4));
-  text-shadow: 0 1px 1px rgba(0,0,0,0.35);
-  box-shadow: inset 0 -2px 2px rgba(0,0,0,0.3), 0 calc(var(--c) * 0.8) 0 rgba(0,0,0,0.3), 0 0 0 calc(var(--c) * 0.9) rgba(0,0,0,0.13);
-  transition: transform 0.05s, box-shadow 0.05s;
-}
-.device .ab button:first-child { margin-top: calc(var(--c) * 6); }
-.device .ab button.pressed { transform: translateY(calc(var(--c) * 0.6)); box-shadow: inset 0 -1px 2px rgba(0,0,0,0.3), 0 calc(var(--c) * 0.2) 0 rgba(0,0,0,0.3), 0 0 0 calc(var(--c) * 0.9) rgba(0,0,0,0.13); }
-
-.device .middle { display: flex; flex-direction: column; align-items: center; gap: calc(var(--c) * 3); min-width: 0; padding-top: calc(var(--c) * 3); }
-.device .startsel { display: flex; gap: calc(var(--c) * 3); }
-.device .startsel div { display: flex; flex-direction: column; align-items: center; gap: calc(var(--c) * 1.2); }
-.device .startsel button {
-  width: calc(var(--c) * 9.5); height: calc(var(--c) * 3.2); border-radius: calc(var(--c) * 1.6);
-  background: linear-gradient(180deg, #c9c6d0, #8d8a98);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 1.5px 0 rgba(0,0,0,0.3), 0 0 0 calc(var(--c) * 0.6) rgba(0,0,0,0.12);
-}
-.device .startsel button.pressed { transform: translateY(1px); }
-.device .startsel span { font-size: max(6px, calc(var(--c) * 1.9)); font-weight: 700; letter-spacing: 0.1em; color: var(--body-ink); opacity: 0.8; line-height: 1; }
-
-.device .speaker { display: flex; gap: calc(var(--c) * 1.3); transform: rotate(-20deg); }
-.device .speaker span {
-  width: calc(var(--c) * 1.3); border-radius: calc(var(--c) * 1); height: calc(var(--c) * 7);
-  background: rgba(0,0,0,0.3); box-shadow: inset 0 1px 1px rgba(0,0,0,0.45), 0 1px 0 rgba(255,255,255,0.22);
-}
-.device .speaker span:first-child, .device .speaker span:last-child { height: calc(var(--c) * 4); align-self: center; }
-.device .speaker span:nth-child(2), .device .speaker span:nth-child(5) { height: calc(var(--c) * 6); align-self: center; }
-
-/* ---------- shell colours ---------- */
-.device[data-shell='cherry']   { --body-light: #f58a92; --body: #d8424f; --body-dark: #a82634; --body-ink: #4a1424; --body-btn: #2e2a3a; }
-.device[data-shell='plum']     { --body-light: #a982dc; --body: #7a4bb0; --body-dark: #563088; --body-ink: #22103a; --body-btn: #e79ad8; }
-.device[data-shell='lemon']    { --body-light: #ffec99; --body: #f7cf3a; --body-dark: #d6a516; --body-ink: #5a3c08; --body-btn: #d8424f; }
-.device[data-shell='lime']     { --body-light: #c4ee82; --body: #8fcf3e; --body-dark: #62a022; --body-ink: #1e3a0e; --body-btn: #2e2a3a; }
-.device[data-shell='pearl']    { --body-light: #fbf9f4; --body: #ddd8cc; --body-dark: #b9b2a2; --body-ink: #4a4558; --body-btn: #7a2f7e; }
-.device[data-shell='graphite'] { --body-light: #625c72; --body: #3c3849; --body-dark: #25222e; --body-ink: #b4aec8; --body-btn: #4fb0e8; }
-.device[data-shell='ice']      { --body-light: rgba(200, 185, 255, 0.62); --body: rgba(128, 104, 208, 0.5); --body-dark: rgba(80, 60, 160, 0.6); --body-ink: #2c2060; --body-btn: #3c3849; }
-.device[data-shell='ice'] .body { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
-
-/* ---------- screen filters (the pixel work is in gfx.js; these add the glass) ---------- */
+/* ---------- the screen ---------- */
+.device .screen-wrap { position: relative; background: #000; border-radius: 4px; overflow: hidden; line-height: 0; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.device .screen-wrap canvas { width: 100%; aspect-ratio: 3 / 2; display: block; outline: none; image-rendering: pixelated; }
+.device .screen-wrap:focus-within { box-shadow: 0 0 0 2px var(--lit); }
 .device .screen-fx { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; }
 /* TV: a dark line under every pair of pixel rows, darker corners, a little glow */
 .device .screen-wrap[data-filter=crt] .screen-fx {
@@ -215,3 +60,21 @@
 .device .screen-wrap:fullscreen { display: flex; align-items: center; justify-content: center; border-radius: 0; }
 .device .screen-wrap:fullscreen canvas { width: auto; height: 100vh; max-width: 100vw; object-fit: contain; }
 .device .screen-wrap:fullscreen .screen-fx { display: none; }
+
+/* ---------- the strip under the screen: who is talking to the game ---------- */
+.device .input-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; padding: 8px 2px 0; }
+.device .chips { display: flex; gap: 4px; }
+.device .chip { font: 700 9px var(--sans); letter-spacing: 0.08em; padding: 2px 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.22); opacity: 0.6; }
+.device .chip.here { opacity: 0.85; }
+.device .chip.on { background: var(--lit); color: #241a05; opacity: 1; }
+.device .lights { display: flex; align-items: center; gap: 3px; }
+.device .lights .gap { width: 5px; }
+.device .light {
+  min-width: 20px; height: 20px; padding: 0 3px; border-radius: 4px; cursor: pointer; touch-action: none; user-select: none;
+  border: 1px solid rgba(0, 0, 0, 0.4); background: rgba(0, 0, 0, 0.22); color: inherit;
+  font: 700 10px var(--sans); display: inline-flex; align-items: center; justify-content: center;
+}
+.device .light.arrow { font-size: 8px; }
+.device .light.wide { font-size: 8px; letter-spacing: 0.04em; padding: 0 5px; }
+.device .light:hover { background: rgba(0, 0, 0, 0.34); }
+.device .light.pressed { background: var(--lit); color: #241a05; border-color: rgba(0, 0, 0, 0.6); transform: translateY(1px); }

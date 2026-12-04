@@ -119,3 +119,20 @@ hitbox(hero.x, hero.y, 16, 16);  // an outline, only while "Show hitboxes" is ti
 
 **Pause** and **Step** under the screen freeze the game and move it one frame at a time.
 The numbers beside them are frames per second and the milliseconds your `update` + `draw` took; stay under 16.
+
+## Vim keys
+
+If you know the Vim editor, press the **VIM** button at the bottom right of the Code tab. The button stays lit while
+Vim keys are on, and the choice is remembered.
+
+- You start in *normal* mode: `h` `j` `k` `l` move, `i` starts typing, `Esc` goes back to commands, `dd` deletes a line,
+  `u` undoes, `/` searches, and so on.
+- `:w` saves the project and `:run` runs the game. Ctrl/⌘ + Enter still runs it too.
+- Switching Vim keys on or off starts each file's undo history afresh.
+
+If you have never used Vim, leave it off: the editor works like any ordinary text box without it.
+
+## Making room
+
+Drag the thin bars between the project list, the editors and the game screen to resize them. Double-click a bar to
+put it back. The sizes are remembered in this browser.

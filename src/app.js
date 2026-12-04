@@ -28,6 +28,7 @@ import { loadSettings, applySettings, mountSettings, saveSettings } from './sett
 import { createDevice, SHELLS, FILTERS } from './device.js';
 import { BootScreen } from './console/boot-screen.js';
 import { Achievements } from './achievements.js';
+import { makeResizable } from './splitters.js';
 
 // The look (theme, window style, fonts) is applied before anything is drawn.
 const settings = loadSettings();
@@ -47,6 +48,7 @@ let cart = emptyCart('my game');
 let projectId = null;
 let dirty = false;
 let saveTimer = null;
+let animsAtLoad = 0;       // how many animations the project had when it was opened
 let loadingCart = false;   // true while a project is being opened (editors may report changes then)
 let problems = [];       // crashes: { message, file, line, hint }
 let logs = [];
@@ -69,7 +71,7 @@ const runtime = new Runtime({
   },
 });
 
-// ---------- the handheld, its start-up screen and the trophies ----------
+// ---------- the screen frame, its start-up screen and the trophies ----------
 
 const device = createDevice({
   input, canvas, gfx,
@@ -84,6 +86,8 @@ device.screenWrap.id = 'screen-wrap';
 device.screenWrap.append(idleCard);
 device.setShell(settings.shell);
 device.setFilter(settings.filter);
+
+makeResizable($('#layout'));
 
 const boot = new BootScreen(gfx);
 /** Nothing is running: show the start-up animation (or a plain card if it is switched off). */
@@ -172,7 +176,7 @@ const app = {
       const id = { art: 'first-art', maps: 'first-map', music: 'first-song', sfx: 'first-sfx' }[what];
       if (id) awards.unlock(id);
       if (what === 'code') codeEdited = true;
-      if (cart.anims.length) awards.unlock('first-anim');
+      if (what === 'art' && cart.anims.length > animsAtLoad) awards.unlock('first-anim');
     }
     if (what !== 'code' || app._filesDirty) scheduleProjectRender();
   },
@@ -234,6 +238,7 @@ function setCart(next, id = null) {
   $('#project-name').value = cart.name;
   showIdle(true);
   loadingCart = true;
+  animsAtLoad = cart.anims.length;
   try { for (const ed of Object.values(editors)) ed.load(); } finally { loadingCart = false; }
   editors.code.setError(null);
   openTab(activeTab);
@@ -359,7 +364,7 @@ function stop() {
 
 // ---------- settings: themes, colours, fonts ----------
 
-// Extra choices the handheld adds to Settings > Console (shell colours, screen filters).
+// Extra choices the screen frame adds to Settings > Console (frame colours, screen filters).
 const settingsExtras = {
   shells: Object.fromEntries(SHELLS.map(([k, color]) => [k, { label: k, color }])),
   filters: Object.fromEntries(FILTERS.map(([k, label]) => [k, { label }])),

@@ -159,7 +159,7 @@ export const EDITABLE = [
 const KEY = 'rna.settings';
 export const DEFAULTS = {
   theme: 'advance', skin: 'pixel', custom: {}, font: 'jetbrains', fontSize: 14, uiFont: 'skin',
-  shell: 'teal', filter: 'none', volume: 0.6, bootScreen: true,
+  shell: 'slate', filter: 'none', volume: 0.6, bootScreen: true,
 };
 
 export function loadSettings() {
@@ -267,7 +267,7 @@ export function mountSettings(el, s, { shells = null, filters = null, onChange =
         <p class="hint">Pixel fonts look the part; plain ones are easier on the eyes for long sessions.</p>
       </div>
       <div class="set-page" ${page === 'console' ? '' : 'hidden'}>
-        ${shells ? `<div class="section-title">Shell colour</div>
+        ${shells ? `<div class="section-title">Frame colour</div>
         <div class="set-shells">${Object.entries(shells).map(([k, v]) => `<button class="set-shell${k === s.shell ? ' on' : ''}" data-shell-pick="${k}" title="${esc(v.label || k)}" style="background:${v.color || v.body || '#888'}"></button>`).join('')}</div>` : ''}
         ${filters ? `<div class="section-title">Screen</div>
         <label class="field set-row"><span>Looks like</span><select data-k="filter">${options(filters, s.filter)}</select></label>` : ''}

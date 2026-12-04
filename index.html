@@ -38,7 +38,7 @@
     <button class="btn primary" id="btn-run" title="Run the game (Ctrl/⌘ + Enter)">▶ Run</button>
   </header>
 
-  <main class="layout">
+  <main class="layout" id="layout">
     <aside class="project" id="project" aria-label="Project"></aside>
 
     <section class="workbench">
@@ -53,7 +53,7 @@
     </section>
 
     <aside class="console">
-      <!-- the handheld is built by src/device.js and put here; the game's canvas moves inside it -->
+      <!-- the screen frame is built by src/device.js and put here; the game's canvas moves inside it -->
       <div id="device-slot">
         <canvas id="screen" tabindex="0" aria-label="Game screen"></canvas>
         <div class="screen-idle" id="screen-idle" hidden>

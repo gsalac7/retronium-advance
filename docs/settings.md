@@ -1,7 +1,7 @@
 # Themes and settings
 
 **Settings** (top right of the workshop) changes how the workshop itself looks and feels: its colours, the
-shape of its windows, its lettering, and the handheld the game plays on. None of it changes your game.
+shape of its windows, its lettering, and the frame around the game screen. None of it changes your game.
 Settings belong to your browser, so every project you open wears the same look.
 
 Everything updates as you click, so there is no Save button: press **Done** when you like what you see.
@@ -52,7 +52,7 @@ All the fonts are stored with the workshop, so they work offline.
 
 ## Console
 
-- **Shell colour** recolours the handheld the game plays on.
+- **Frame colour** recolours the frame around the game screen.
 - **Looks like** puts a filter over the game screen: sharp pixels, an old TV with scanlines, a handheld screen
   that smears a little when things move, or four shades of pea green. Filters only change what you see in the
   workshop; your game and its exported page are not changed.

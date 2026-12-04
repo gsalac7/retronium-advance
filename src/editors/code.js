@@ -10,11 +10,14 @@
 //  (one pre-built file: see tools/codemirror-entry.js). It gives us
 //  syntax colours, bracket matching, search (Ctrl+F) and autocomplete;
 //  code-hints.js adds the console's own functions to the hints.
+//
+//  Vim keys are optional (the VIM button under the editor, or Settings).
+//  In Vim mode :w saves and :run runs the game.
 // =====================================================================
 
 import {
   EditorView, EditorState, StateEffect, StateField, Decoration, Prec, keymap,
-  basicSetup, indentWithTab, javascript, HighlightStyle, syntaxHighlighting, indentUnit, tags as t,
+  basicSetup, indentWithTab, javascript, HighlightStyle, syntaxHighlighting, indentUnit, tags as t, vim, Vim,
 } from '../../vendor/codemirror.js';
 import { codeHints } from './code-hints.js';
 import { h } from './shared.js';
@@ -43,6 +46,12 @@ const theme = EditorView.theme({
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':
     { backgroundColor: 'var(--accent-soft) !important' },
   '.cm-matchingBracket': { backgroundColor: 'var(--panel-3)', outline: '1px solid var(--line-strong)' },
+  '.cm-fat-cursor': { background: 'var(--accent) !important', color: 'var(--accent-ink) !important' },
+  '&:not(.cm-focused) .cm-fat-cursor': { background: 'none !important', outline: '1px solid var(--accent)' },
+  '.cm-panels': { backgroundColor: 'var(--panel)', color: 'var(--ink)', fontFamily: 'var(--mono)' },
+  '.cm-panels-bottom': { borderTop: '1px solid var(--line-strong)' },
+  '.cm-vim-panel': { padding: '2px 10px' },
+  '.cm-vim-panel input': { color: 'var(--ink)', fontFamily: 'var(--mono)' },
   '.cm-error-line': { backgroundColor: 'color-mix(in srgb, var(--danger) 28%, transparent)' },
   '.cm-panels': { backgroundColor: 'var(--panel)', color: 'var(--ink)' },
   '.cm-panels-bottom': { borderTop: '1px solid var(--line)' },
@@ -79,7 +88,15 @@ const errorLineField = StateField.define({
   provide: (f) => EditorView.decorations.from(f),
 });
 
+const VIM_KEY = 'rna.vim';
+
 export function createCodeEditor(app) {
+  let vimOn = false;
+  try { vimOn = localStorage.getItem(VIM_KEY) === 'on'; } catch { /* no storage */ }
+  // Vim's own commands for the two things you do most: :w saves, :run plays
+  Vim.defineEx('write', 'w', () => app.saveNow());
+  Vim.defineEx('run', 'run', () => app.run());
+
   const tabsEl = h('div.file-tabs');
   const host = h('div.code-host');
   const foot = h('div.code-foot');
@@ -94,6 +111,7 @@ export function createCodeEditor(app) {
   const fileOf = (name) => app.cart.files.find((f) => f.name === name);
 
   const extensions = (name) => [
+    vimOn ? vim() : [],     // must come first so Vim sees keys before the ordinary shortcuts
     Prec.highest(keymap.of([
       { key: 'Mod-Enter', run: () => { app.run(); return true; } },
       { key: 'Mod-s', run: () => { app.saveNow(); return true; }, preventDefault: true },
@@ -164,12 +182,28 @@ export function createCodeEditor(app) {
       h('span', {}, `${current}`),
       h('span', {}, `line ${line.number}, column ${pos - line.from + 1}`),
       error ? h('span.err', { onclick: () => showFile(error.file || 'main.js', error.line) }, `Stopped: ${error.file || ''}${error.line ? ` line ${error.line}` : ''}`) : h('span', {}, ''),
-      h('span', { style: { marginLeft: 'auto' } }, 'Run: Ctrl/⌘ + Enter · Find: Ctrl/⌘ + F'),
+      h('span', { style: { marginLeft: 'auto' } }, vimOn ? 'Run: Ctrl/⌘ + Enter or :run · Save: :w' : 'Run: Ctrl/⌘ + Enter · Find: Ctrl/⌘ + F'),
+      h(`button.btn.small${vimOn ? '.on' : ''}`, { title: 'Vim keys: move and edit the way the Vim editor does (Esc for commands, i to type). Click to switch on or off.', onclick: () => setVim(!vimOn) }, vimOn ? 'VIM on' : 'VIM'),
     );
+  }
+
+  /** Switch Vim keys on or off. Each file's editor is rebuilt (its undo history starts again). */
+  function setVim(on) {
+    vimOn = !!on;
+    try { localStorage.setItem(VIM_KEY, vimOn ? 'on' : 'off'); } catch { /* not kept */ }
+    const keep = current;
+    const head = view.state.selection.main.head;
+    if (keep && fileOf(keep)) fileOf(keep).code = view.state.doc.toString();
+    states.clear();
+    current = null;
+    if (keep) { showFile(keep); view.dispatch({ selection: { anchor: Math.min(head, view.state.doc.length) } }); view.focus(); }
+    app.toast(vimOn ? 'Vim keys on. Press i to type, Esc for commands, :w to save, :run to play.' : 'Vim keys off.');
   }
 
   return {
     el,
+    setVim,
+    get vim() { return vimOn; },
     show(ref) {
       if (ref?.file) showFile(ref.file, ref.line);
       else if (!current) showFile('main.js');

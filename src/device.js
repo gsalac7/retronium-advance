@@ -1,25 +1,28 @@
 // =====================================================================
-//  device.js: the handheld the game screen sits in
+//  device.js: the frame the game screen sits in
 // ---------------------------------------------------------------------
-//  A fantasy console needs a console. This builds the little landscape
-//  handheld: screen behind a dark glass bezel, L and R on the shoulders,
-//  a D-pad, A and B, START and SELECT and a speaker grille. Every button
-//  really works (mouse or touch), and lights up when the matching key or
-//  gamepad button is held, so you can see what the game is being told.
+//  This console is played with a keyboard, a gamepad or a mouse, so the
+//  screen is not dressed up as one particular machine. It sits in a
+//  plain monitor frame with a strip underneath that shows what the game
+//  is being told right now:
+//
+//    * three chips, KEYS / PAD / MOUSE: the one used last is lit;
+//    * a light for each of the ten buttons, lit while it is held by
+//      any device. The lights are buttons too: click or tap one to
+//      press it, which is handy on a touch screen or to test a game.
 //
 //    const device = createDevice({ input, canvas, onRun, onStop });
 //    somewhere.append(device.el);
 //    device.setRunning(true);      // the power light
-//    device.setShell('plum');      // one of device.SHELLS
+//    device.setShell('plum');      // the frame's colour, one of device.SHELLS
 //    device.setFilter('crt');      // one of device.FILTERS
 //
-//  The look is in css/device.css. Sizes follow the width of the place
-//  the device is put in, so it fits a narrow or a wide column.
+//  The look is in css/device.css.
 // =====================================================================
 
-/** Shell colours: [name, a colour to show on a picker button]. The first is the default. */
+/** Frame colours: [name, a colour to show on a picker button]. The first is the default. */
 export const SHELLS = [
-  ['teal', '#39ad9f'], ['cherry', '#d8424f'], ['plum', '#7a4bb0'], ['lemon', '#f7cf3a'],
+  ['slate', '#3b3f58'], ['teal', '#39ad9f'], ['cherry', '#d8424f'], ['plum', '#7a4bb0'], ['lemon', '#f7cf3a'],
   ['lime', '#8fcf3e'], ['pearl', '#ddd8cc'], ['graphite', '#3c3849'], ['ice', 'rgba(120, 95, 200, 0.5)'],
 ];
 
@@ -60,31 +63,21 @@ export function createDevice({ input, canvas, onRun = () => {}, onStop = () => {
   if (canvas) screenWrap.append(canvas);
   screenWrap.append(fx);
 
-  const bezel = el('div', 'bezel', {}, [
-    el('div', 'bezel-top', {}, [power, el('span', 'bezel-label', {}, ['16-BIT COLOR DISPLAY'])]),
+  const chips = Object.fromEntries([['keys', 'KEYS'], ['pad', 'PAD'], ['mouse', 'MOUSE']].map(([k, label]) =>
+    [k, el('span', 'chip', { 'data-device': k, title: { keys: 'Keyboard: arrows, Z, X, A, S, Enter, Shift', pad: 'A gamepad: press any button on it to connect', mouse: 'Mouse or touch on the game screen' }[k] }, [label])]));
+  const lights = el('div', 'lights', {}, [
+    button('light arrow', 'left', 'Left', '\u25C0'), button('light arrow', 'up', 'Up', '\u25B2'),
+    button('light arrow', 'down', 'Down', '\u25BC'), button('light arrow', 'right', 'Right', '\u25B6'),
+    el('span', 'gap'),
+    button('light', 'a', 'A', 'A'), button('light', 'b', 'B', 'B'), button('light', 'l', 'L', 'L'), button('light', 'r', 'R', 'R'),
+    el('span', 'gap'),
+    button('light wide', 'select', 'Select', 'SEL'), button('light wide', 'start', 'Start', 'START'),
+  ]);
+  const root = el('div', 'device', { 'data-shell': SHELLS[0][0] }, [
+    el('div', 'frame-top', {}, [power, el('span', 'brand', {}, ['RETRONIUM ', el('span', '', {}, ['advance'])]), el('span', 'bezel-label', {}, ['240 \u00D7 160'])]),
     screenWrap,
-    el('div', 'brand', {}, ['RETRONIUM', el('span', '', {}, ['advance'])]),
+    el('div', 'input-bar', {}, [el('div', 'chips', {}, Object.values(chips)), lights]),
   ]);
-
-  const dpad = el('div', 'dpad', {}, [
-    button('up', 'up', 'Up'), button('left', 'left', 'Left'), el('div', 'center'),
-    button('right', 'right', 'Right'), button('down', 'down', 'Down'),
-  ]);
-  const ab = el('div', 'ab', {}, [button('', 'b', 'B', 'B'), button('', 'a', 'A', 'A')]);
-  const startsel = el('div', 'startsel', {}, [
-    el('div', '', {}, [button('', 'select', 'Select'), el('span', '', {}, ['SELECT'])]),
-    el('div', '', {}, [button('', 'start', 'Start'), el('span', '', {}, ['START'])]),
-  ]);
-  const speaker = el('div', 'speaker', { 'aria-hidden': 'true' }, Array.from({ length: 6 }, () => el('span')));
-
-  const body = el('div', 'body', {}, [
-    bezel,
-    el('div', 'controls', {}, [dpad, el('div', 'middle', {}, [startsel, speaker]), ab]),
-  ]);
-  const shell = el('div', 'shell', {}, [
-    button('shoulder l', 'l', 'L', 'L'), button('shoulder r', 'r', 'R', 'R'), body,
-  ]);
-  const root = el('div', 'device', { 'data-shell': SHELLS[0][0] }, [shell]);
 
   // ---- the buttons press the real joypad ----
   const buttons = [...root.querySelectorAll('[data-btn]')];
@@ -116,7 +109,11 @@ export function createDevice({ input, canvas, onRun = () => {}, onStop = () => {
       const down = input.virtual.has(name) || input.keys.has(name) || (running && input.cur.has(name));
       if (down !== b.classList.contains('pressed')) b.classList.toggle('pressed', down);
     }
+    // which device spoke last: the mouse wins only while it is actually over the screen
+    const who = input.pointerUsed && input.live?.inside ? 'mouse' : input.device === 'pad' ? 'pad' : 'keys';
+    for (const [k, chip] of Object.entries(chips)) if ((k === who) !== chip.classList.contains('on')) chip.classList.toggle('on', k === who);
     const pad = [...(navigator.getGamepads?.() || [])].find(Boolean);
+    if (!!pad !== chips.pad.classList.contains('here')) chips.pad.classList.toggle('here', !!pad);
     const startDown = !!pad?.buttons[PAD_START]?.pressed;
     if (startDown && !padStartWasDown && !running && !document.querySelector('.backdrop')) onRun();
     padStartWasDown = startDown;
