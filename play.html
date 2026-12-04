@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Retronium Advance</title>
+<!--
+  play.html: the console on its own, for putting games on a website.
+  Link to it with the address of a project file:
+      play.html?cart=games/my-game.rna.json
+  (The project file must be on the same site, or on one that allows cross-site reads.)
+-->
+<style>
+  html, body { height: 100%; margin: 0; background: #1d1820; color: #e9dcc6; font: 14px system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+  canvas { image-rendering: pixelated; width: min(100vw, calc((100vh - 40px) * 1.5)); aspect-ratio: 3 / 2; background: #000; outline: none; }
+  .note { opacity: 0.6; font-size: 12px; text-align: center; padding: 0 10px; }
+  .note a { color: inherit; }
+  .touch { display: none; width: 100%; max-width: 560px; justify-content: space-between; padding: 6px 14px; box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .touch button { width: 46px; height: 46px; border-radius: 50%; border: 0; background: #4a3f4c; color: #f4ecdd; font: 700 14px system-ui; touch-action: none; }
+  .touch .pad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); }
+  .touch .pad button { border-radius: 8px; }
+  .touch .face { display: grid; grid-template-columns: repeat(2, 50px); gap: 6px; align-content: center; }
+  .touch .wide { width: auto; height: 30px; padding: 0 12px; border-radius: 15px; font-size: 11px; }
+  @media (pointer: coarse) { .touch { display: flex; } .keys { display: none; } body { justify-content: flex-start; } }
+</style>
+</head>
+<body>
+<canvas id="screen" width="240" height="160" tabindex="0"></canvas>
+<div class="touch" id="touch">
+  <div class="pad">
+    <span></span><button data-btn="up">▲</button><span></span>
+    <button data-btn="left">◀</button><span></span><button data-btn="right">▶</button>
+    <span></span><button data-btn="down">▼</button><span></span>
+  </div>
+  <div class="face">
+    <button data-btn="l" class="wide">L</button><button data-btn="r" class="wide">R</button>
+    <button data-btn="b">B</button><button data-btn="a">A</button>
+    <button data-btn="select" class="wide">SELECT</button><button data-btn="start" class="wide">START</button>
+  </div>
+</div>
+<div class="note" id="note"><span class="keys">Arrows move · Z = A · X = B · A = L · S = R · Enter = Start · Shift = Select · or plug in a gamepad</span></div>
+<script type="module">
+  import { startPlayer } from './src/player.js';
+  const note = document.getElementById('note');
+  const url = new URLSearchParams(location.search).get('cart');
+  try {
+    if (!url) throw new Error('Add ?cart=path/to/game.rna.json to the address to choose a game.');
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Could not load ${url} (${res.status}).`);
+    const json = await res.json();
+    document.title = json.name || document.title;
+    startPlayer({ canvas: document.getElementById('screen'), json, touch: document.getElementById('touch') });
+    document.getElementById('screen').focus();
+  } catch (e) {
+    note.textContent = e.message;
+    note.style.opacity = 1;
+  }
+</script>
+</body>
+</html>

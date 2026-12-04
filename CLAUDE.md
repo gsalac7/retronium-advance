@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+Retronium Advance is a 16-bit-style fantasy console that runs in the browser, with code, art, map, music and
+sound-effect editors around it. It is a fork of Retromium (the 8-bit original, in `../Retromium`; never edit that
+from here). The owner uses it to build a JRPG and likes simple, warm, plain-spoken design.
+
+## Commands
+
+```sh
+npm run dev      # serve at http://localhost:8378 (ES modules won't load from file://)
+npm test         # headless: console core, export bundle, every example game played for 20 s
+npm run docs     # rewrite docs/api-reference.md from src/help/api-docs.js
+npm run build    # copy the static site into ./site for hosting
+npm run vendor   # rebuild vendor/codemirror.js (needs `npm install` first; rarely needed)
+```
+
+Run `npm test` after any change to the console, the project format or the examples.
+
+## Ground rules
+
+- **A static site with no build step.** Vanilla ES modules loaded by the browser. No frameworks, bundlers or
+  runtime dependencies; the only bundled code is CodeMirror in `vendor/`. No server-side anything.
+- **Readable code that teaches.** Every file starts with a header block saying what it is. Comment the *why*.
+- **Friendly, warm UI.** Plain-word labels, tooltips, few controls on screen, advanced things tucked away.
+  Shared look lives in `css/app.css` (variables + `.btn .tool .seg .field .card .item .well`).
+- **Hardware limits are fixed** in `src/console/specs.js` and described in `docs/console-spec.md`. Don't quietly change them.
+- **The API has one source of truth:** `src/help/api-docs.js`. A test fails if a function exists without docs
+  or the other way round. After changing it run `npm run docs`.
+- **Docs must match behaviour.** A user-facing change updates the matching page in `docs/`.
+- Never publish, deploy or push without asking. The `upstream` remote points at the original Retromium repo
+  with pushing disabled on purpose.
+
+## Where things live
+
+- `src/console/` the "hardware": `specs` (limits), `gfx` (indexed framebuffer, layers, affine sprites), `sound`
+  (8 channels, instruments), `input`, `runtime` (game loop + the API handed to games), `modules` (multi-file
+  import/export), `font`, `dialog`, `juice`, `collide`.
+- `src/cart.js` the project format (in memory and as JSON). `src/storage.js` IndexedDB shelf.
+- `src/app.js` the workshop shell. `src/editors/` one file per tab; `shared.js` documents the editor contract.
+- `src/export.js` + `src/player.js` single-file game export and the editor-less player (`play.html`).
+- `src/examples/` the example games, built in code with `util.js` helpers. Register new ones in `index.js`.
+- `docs/` Markdown guides, shown in-app by `docs.html`.
+
+## When adding things
+
+- **New console function:** add it in `runtime.js` (`_api`), document it in `api-docs.js`, run `npm run docs`,
+  and use it in an example.
+- **New example game:** its own file(s) in `src/examples/`, registered in `index.js`, described in `docs/examples.md`.
+- Commits use a short imperative subject ("Add …", "Fix …") and a plain-English body.

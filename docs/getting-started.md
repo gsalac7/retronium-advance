@@ -1,0 +1,163 @@
+# Getting started
+
+Retronium Advance is a small games console that lives in a web page, together with everything you need to make
+games for it: a code editor, a pixel-art editor, a map editor, a music editor and a sound-effect editor.
+There is nothing to install and no account: open the page and start.
+
+## A look around
+
+The workshop has three columns.
+
+- **Left: the project.** Everything in your game: code files, the tile sheet and animations, maps, songs,
+  instruments and sound effects. Click anything to open it.
+- **Middle: the editors.** Five tabs: **Code**, **Art**, **Maps**, **Music** and **Sound effects**.
+- **Right: the console.** The game screen, with **Run**, **Stop**, **Pause** and **Step** under it, and three
+  panels: **Output** (errors and messages), **Controls** (which key is which button) and **Reference**
+  (every function you can call, searchable).
+
+Your work is saved in this browser automatically, a moment after every change. The top bar shows "Saved" when it is.
+
+> Projects live in your browser's storage. Clearing site data removes them, so every so often use
+> **Project → Save a project file** to download a backup. See [Project files](project-files.md).
+
+## Play something first
+
+Choose **Project → Example games…** and pick one. It opens as a project of your own. Press **Run** (or
+Ctrl/⌘ + Enter), then **click the game screen** so it has the keyboard.
+
+| Button | Key |
+|---|---|
+| D-pad | arrow keys |
+| A, B | Z, X |
+| L, R | A, S |
+| Start, Select | Enter, Shift |
+
+A gamepad works too: press any button on it. **Esc** stops the game.
+
+Every example is meant to be read and changed. [The example games](examples.md) says what each one teaches.
+
+## Your first game
+
+Choose **Project → New project…** and give it a name. You get one file, `main.js`:
+
+```js
+let x = 120, y = 80;
+
+function init() {
+  font("big");
+}
+
+function update() {
+  if (btn("left")) x -= 1;
+  if (btn("right")) x += 1;
+  if (btn("up")) y -= 1;
+  if (btn("down")) y += 1;
+  if (btnp("a")) sound(0, "C5", 0.1);
+}
+
+function draw() {
+  cls(10);
+  print("Hello, Advance!", 78, 30, 2);
+  circfill(x, y, 8, 6);
+}
+```
+
+The console calls three functions that you write:
+
+- `init()` runs once when the game starts.
+- `update()` runs 60 times a second. Read the buttons and move things here.
+- `draw()` runs after each update. Clear the screen and draw everything, back to front.
+
+Press **Run**. Move the dot with the arrow keys; Z beeps.
+
+### Draw a character
+
+1. Open the **Art** tab. Tile 0 means "empty" on maps, so start at tile 1: click it on the sheet.
+   To make a 16 × 16 character, drag across a 2 × 2 block of tiles.
+2. Pick a colour from the palette and draw. The line under the sheet shows the code for what you selected,
+   something like `spr(1, x, y, { w: 2, h: 2 })`.
+3. Back in **Code**, swap the circle for your sprite:
+
+```js
+function draw() {
+  cls(10);
+  spr(1, x, y, { w: 2, h: 2 });
+}
+```
+
+### Build a room
+
+1. Draw a floor tile and a wall tile in **Art**. Select the wall tile and tick **flag 0 (solid)**.
+2. Open **Maps**. Pick a tile on the right and paint on the map. Layer 0 is the bottom layer.
+3. Draw the map and let the walls stop you:
+
+```js
+const hero = { x: 40, y: 40, w: 16, h: 16 };
+
+function update() {
+  let dx = 0, dy = 0;
+  if (btn("left")) dx = -1;
+  if (btn("right")) dx = 1;
+  if (btn("up")) dy = -1;
+  if (btn("down")) dy = 1;
+  move(hero, dx, dy);              // stops at solid tiles
+}
+
+function draw() {
+  cls(0);
+  camera(hero.x - 112, hero.y - 72);   // keep the hero in the middle
+  map();                               // all four layers
+  spr(1, hero.x, hero.y, { w: 2, h: 2 });
+  camera();                            // back to normal for the HUD
+  print("ARROWS TO WALK", 4, 4, 2);
+}
+```
+
+### Add sound
+
+- In **Sound effects**, pick a slot, press a preset such as *coin*, and name it `coin`. Then `sfx("coin")` plays it.
+- In **Music**, place a few notes in the piano roll, name the song `theme`, and call `music("theme")` in `init()`.
+
+### Split the code into files
+
+When `main.js` gets long, press **+** next to *Code* in the project list and add `hero.js`:
+
+```js
+// hero.js
+export const hero = { x: 40, y: 40, w: 16, h: 16 };
+
+export function moveHero() {
+  let dx = 0, dy = 0;
+  if (btn("left")) dx = -1;
+  if (btn("right")) dx = 1;
+  if (btn("up")) dy = -1;
+  if (btn("down")) dy = 1;
+  move(hero, dx, dy);
+}
+```
+
+```js
+// main.js
+import { hero, moveHero } from './hero.js';
+
+function update() { moveHero(); }
+```
+
+[Code](code-editor.md) explains files and imports; [Making a bigger game](making-a-game.md) shows a layout that
+scales to a full role-playing game.
+
+## When something goes wrong
+
+If the game stops, the **Output** panel says what happened, in which **file** and on which **line**, with a
+plain-English hint. Click the file name to jump there; the line is highlighted in red. Fix it and press Run again.
+
+- `log("hp", hp)` prints a message in Output.
+- `watch("hp", hp)` shows a value that updates live while the game runs.
+- **Pause** freezes the game; **Step** moves it forward one frame at a time.
+
+## Where next
+
+- [The example games](examples.md): four games to take apart.
+- [Console specification](console-spec.md): what the machine can do.
+- [API reference](api-reference.md): every function, with examples.
+- [Putting it on the web](deploying.md): share a finished game, or host the whole workshop.

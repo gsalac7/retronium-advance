@@ -216,11 +216,18 @@ export function fromJSON(obj) {
 /** Roughly how big the project is when saved, in bytes. */
 export const cartSize = (cart) => JSON.stringify(toJSON(cart)).length;
 
-/** Which songs / sfx slots actually have something in them (for the project browser). */
+/**
+ * Which song slots have something in them (for the project browser)?
+ * A named song counts, and so does one whose pattern list was changed. Every untouched
+ * slot points at pattern 0, so notes in pattern 0 only make song 0 count.
+ */
 export function songUsed(cart, n) {
   const s = cart.songs[n];
   if (!s) return false;
-  if (s.name) return true;
-  return s.order.some((p) => { const a = p * (PATTERN_BYTES / PATTERN_COUNT); for (let i = a; i < a + PATTERN_BYTES / PATTERN_COUNT; i += 4) if (cart.patterns[i]) return true; return false; });
+  if (s.name || s.order.length > 1 || s.order[0] !== 0) return true;
+  if (n !== 0) return false;
+  const size = PATTERN_BYTES / PATTERN_COUNT;
+  for (let i = 0; i < size; i += 4) if (cart.patterns[i]) return true;
+  return false;
 }
 export const sfxUsed = (cart, n) => !!cart.sfx[n] && (!!cart.sfx[n].name || cart.sfx[n].vol.some((v) => v));

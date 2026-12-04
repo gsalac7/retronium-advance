@@ -1,10 +1,10 @@
-# Publishes the web version of Retromium to GitHub Pages
-# (https://gsalac7.github.io/Retromium/). Share links open there.
+# Publishes Retronium Advance to GitHub Pages.
+# It only runs when you start it by hand (Actions tab → Website → Run workflow),
+# so nothing is published until you decide to. To publish on every push to main,
+# add "push: { branches: [main] }" under "on:". See docs/deploying.md.
 name: Website
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -24,10 +24,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Collect the site
-        run: |
-          mkdir site
-          cp -r index.html css src vendor fonts site/
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm test
+      - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - id: deployment
