@@ -518,6 +518,15 @@ Play a song from the MUSIC tab, by number or name. Asking for the song that is a
 music("village")
 ```
 
+### `musicpos(beat?)`
+
+Where the playing song is right now: { beat, secs, bpm, len, song, pos, pattern, row }, or null when no song plays. beat counts quarter notes from the top of the song, with a fraction (12.5 is halfway through beat 12) and keeps counting if the song loops; secs is the same in seconds; len is the song's length in beats; pos, pattern and row say where that is in the MUSIC tab. It reads the sound card's own clock, not counted frames, so it stays in step with what you hear even when a frame is slow: use it for anything that must land on the beat. musicpos(beat) jumps the playing song to that beat, to carry on after a pause.
+
+```js
+const m = musicpos();
+if (m) glow = 1 - (m.beat % 1);   // brightest on each beat, then fading
+```
+
 ### `musicvol(v)`
 
 Music loudness from 0 to 1, for notes that start after this. Good for quiet music behind dialogue.

@@ -1,6 +1,6 @@
 # The example games
 
-Six games come with Retronium Advance. Each is a complete project made with the same tools you have,
+Eleven games come with Retronium Advance. Each is a complete project made with the same tools you have,
 and each was written to be read: short files, plenty of comments, nothing hidden.
 
 Open one from **Project ▾ → Example games**. It becomes a project of your own, so change anything you like;
@@ -17,6 +17,11 @@ lines to see which file does what. Change a number, press Run again, see what ha
 | Orbit Garden | arcade | 9 | rotating and scaling sprites, colour tricks, samples |
 | Firefly Jar | one-screen mouse game | 2 | the mouse: pointing, clicking, the wheel |
 | Hollowlight | action roguelike | 52 | game feel, items as data that combine, floors made from a seed, bosses |
+| Tuck Away | block-pushing puzzle | 28 | state as plain data, undo and redo, levels as text, a solver that proves every room |
+| Winterspark | brick-breaker | 37 | bouncing done properly: reflection, swept collision, a fixed time step |
+| Emberwing | shoot-'em-up | 36 | bullet patterns from maths, object pools, a stage as a timeline, bosses |
+| Tidewatch | tower defence | 30 | pathfinding with a flow field, placing things with the mouse, an economy |
+| Beatline Junction | rhythm game | 34 | the music clock, timing windows, latency |
 
 ## Hello, Advance
 
@@ -125,6 +130,109 @@ What it shows:
 - **Object pools**: sparks, shots and pickups are capped and reused, so a screen full of them stays fast.
 - **Save data**: best floor, runs, wins and every item you have ever found, shown on the title screen.
 - **Many small files**: 46 code files and 6 data files in folders, none much over 200 lines.
+
+## Tuck Away
+
+> There is a full walk-through of how this game is built, with exercises: [the tutorial](tutorial-stockroom.md).
+
+Tuck the mole tidies a stockroom after closing time: push every crate on to a chalk mark. 36 rooms in six worlds, each
+adding one rule (ice, holes, one-way floor, plates and doors, barrels). Undo as far back as you like, ask for a hint,
+and try to match par for a gold medal. Keyboard, gamepad or mouse.
+
+What it shows:
+
+- **The whole game as plain data**: a grid of floor plus a short list of things, and one function,
+  `step(level, state, dir)`, that makes the next state from the old one. It never draws and never plays a sound.
+- **Undo, redo and restart** as a history of states, with the trade-off against a history of moves explained in `history.js`.
+- **Levels written as text** in `data/world1.json` to `world6.json`, read through a legend in `data/legend.json`.
+- **Instant rules, smooth pictures**: every thing has a second position only for drawing that glides after the real one (`view.js`).
+- **Input buffering**: quick taps wait in a short queue, so none are lost (`input.js`). A mouse click becomes a move in the same queue.
+- **A breadth-first solver** with a visited set (`solver.js`). It gives hints a slice at a time while the game keeps running,
+  and `node src/examples/stockroom-verify.js` uses it to prove that every room can be solved and that every par is the true fewest moves.
+- **A room chooser** with medals and saved progress, where only the best move counts are saved and everything else is worked out.
+- **One set of tiles, six worlds**: the same floor and wall pictures painted with a different palette per world.
+
+## Winterspark
+
+> There is a full walk-through of how this game is built, with exercises: [the tutorial](tutorial-ricochet.md).
+> Every brick, capsule, bed and boss is listed in [the manual](ricochet.md).
+
+A brick-breaker in a frozen garden. Keep an ember alive on a copper warming pan and thaw 24 beds in four
+zones, with ten kinds of brick, seven capsules and two bosses that throw icicles back. It looks like the
+simplest game there is, and it is the one to take apart if you want to know how a moving thing really meets
+a solid one. The title menu has a **Physics lab** where the game's own collision code is drawn while it runs.
+
+Move the mouse and the pan follows it exactly; the left button launches and fires, the right button pauses.
+Or use left and right (the pan has a short run-up), A to launch and fire, START to pause. SELECT shows the
+physics overlay while you play.
+
+What it shows:
+
+- **Reflection**: `v' = v - 2(v.n)n`, derived step by step in the tutorial and drawn arrow by arrow in the lab. One formula for walls, sides and corners.
+- **Swept collision**: a ray against the box grown by the ball's radius, with the rounded-corner case, so an ember never tunnels through a brick at any speed. The lab shows it beside "one big step" and "small steps".
+- **Circle against box**: the closest point, which side, corners, and the push-out used when something moves on to the ball.
+- **A fixed time step of its own**: an accumulator in `clock.js` gives slow motion (the world slows, the pan does not), hit-stop, and drawing in between ticks.
+- **A spatial grid**: bricks live in buckets, so an ember tests two or three bricks, not a hundred and fifty.
+- **A pan that steers**: angle from where the ember lands, spin from how the pan is moving, speed normalised after every bounce, and rules against flat or endless rallies.
+- **Everything as data**: bricks, capsules and bosses are rows of JSON with words that switch behaviour on; the 24 beds are text grids you can read. Adding a bed is typing.
+- **Flood fill**: firepot chain reactions, decided at once and shown one ring at a time.
+- **Game feel**: a note that rises with the combo (`sound()`), hit-stop on the last brick, trails, pan squash, shake scaled by speed.
+- **Three inputs done differently on purpose**: the mouse is the pan; buttons get acceleration and braking.
+
+## Emberwing
+
+> There is a full walk-through of how this game is built, with exercises: [the tutorial](tutorial-skyfire.md).
+
+A side-scrolling shoot-'em-up: a small fire-bird flies into a storm to relight the lighthouse. Three stages with
+bosses, hundreds of bullets on screen, and a slow-move button that shows how small your real hitbox is.
+
+What it shows:
+
+- **Bullet patterns from maths**: aimed shots, fans, rings, spirals and waves, each a few lines of `sin` and `cos`.
+- **Object pools**: bullets, enemies and sparks are reused, never made during play, and the tutorial measures why.
+- **A stage as a timeline** in JSON: at this moment, this formation, on this path.
+- **Paths as formulas**: straight lines, waves and curves that say where a creature is at any time.
+- **A tiny hitbox behind a big picture**, grazing and a score chain.
+- **Weapons and pickups as data**, a bomb with invulnerability frames, bosses as lists of phases, and a difficulty rank that follows how you play.
+- **Hit-stop, slow motion, a parallax storm** with per-line scrolling, and a performance budget measured, not guessed.
+
+
+## Tidewatch
+
+> There is a full walk-through of how this game is built, with exercises: [the tutorial](tutorial-garrison.md).
+
+A tower defence on a beach. Creatures crawl up from their burrows and always take the shortest way round
+whatever you build, so your towers are the maze. Six towers with upgrade paths, nine creatures, three beaches of
+twenty waves and an endless mode after. Played with the mouse, or a cursor on the D-pad.
+
+What it shows:
+
+- **A flow field**: one breadth-first flood from the goal tells every creature which way to go, and is worked out again whenever you build.
+- **May I build here?** A placement is refused if it would close the last way through.
+- **A ghost, a range circle and the dotted path**, so every choice shows its effect before you make it.
+- **One cursor for three devices**: mouse, keys and pad move the same pointer.
+- **Creatures, effects and waves as data**: slow, splash and damage over time are rows in JSON, not code.
+- **Targeting rules you can swap** (first, last, strongest, nearest) and **leading a target**, with the intercept maths written out.
+- **The economy** and how it was balanced, with the table and the script.
+- **Object pools** and sounds that do not pile up.
+
+
+## Beatline Junction
+
+> There is a full walk-through of how this game is built, with exercises: [the tutorial](tutorial-beatline.md).
+
+A rhythm game on the night line. Pip the owl keeps a signal box, and lanterns ride down four tracks in time with
+four original songs, each with three levels. Practice mode slows a song down, and a tap test measures how late
+your screen and speakers are.
+
+What it shows:
+
+- **The music clock**: notes are placed by where the song really is (`musicpos()`), never by counting frames, so nothing drifts.
+- **Beats, bars and BPM**, and the sums that turn a time into a place on screen.
+- **A chart is data**: every note is a beat and a lane in JSON, first drafted from the song's own patterns by a script.
+- **Judging in milliseconds**: perfect, great, good and miss, combo, accuracy and grade.
+- **Latency**: why the player hears and sees late, and a calibration screen that measures it.
+- **Holds, pausing and coming back in sync**, and feedback that lands exactly on the beat.
 
 ## How the examples are stored
 

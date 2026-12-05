@@ -319,10 +319,19 @@ export class Sound {
     this.stopMusic();
     const ctx = this._ensure();
     if (!ctx || !song || !this.ram) return;
+    // Where to start, counted in rows from the top of the song. opts.beat (for musicpos(beat)) may
+    // fall between two rows: the music then comes in on the next row, a moment later, so that the
+    // song's clock carries on from exactly that beat.
+    const rowSecs = 60 / Math.min(400, Math.max(30, song.bpm || 120)) / ROWS_PER_BEAT;
+    const at = opts.beat !== undefined ? Math.max(0, opts.beat) * ROWS_PER_BEAT : Math.min(song.order.length - 1, opts.from || 0) * PATTERN_ROWS;
+    const first = Math.ceil(at - 1e-6), total = song.order.length * PATTERN_ROWS;
+    if (first >= total && song.loop === false) return;          // asked to start past the end
+    const next = ctx.currentTime + 0.06 + (first - at) * rowSecs;
     this.song = {
-      song, pos: Math.min(song.order.length - 1, opts.from || 0), row: 0,
-      next: ctx.currentTime + 0.06, marks: [], onEnd: opts.onEnd || null,
+      song, pos: Math.floor(first / PATTERN_ROWS) % song.order.length, row: first % PATTERN_ROWS,
+      next, marks: [], onEnd: opts.onEnd || null,
       mute: opts.mute || null,   // optional list of true/false per channel
+      t0: next - first * rowSecs,   // the audio-clock time of the song's beat 0 (see musicTime)
     };
     this.song.timer = setInterval(() => this._pump(), 25);
     this._pump();
@@ -336,6 +345,14 @@ export class Sound {
   }
 
   get musicPlaying() { return !!this.song; }
+
+  /**
+   * Seconds of the playing song that have gone by, read from the AUDIO clock (the one the sound
+   * card counts samples with), so it never drifts from what is heard. It is a little below zero
+   * just before the first note. null when no song plays or there is no sound hardware.
+   * (It trusts the song's speed not to change while it plays.)
+   */
+  musicTime() { return this.song && this.ctx ? this.ctx.currentTime - this.song.t0 : null; }
 
   /** Where the music is right now: { pos, row, pattern } or null. For playheads. */
   position() {

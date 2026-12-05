@@ -197,7 +197,7 @@ plain-English hint. Click the file name to jump there; the line is highlighted i
 
 ## Where next
 
-- [The example games](examples.md): six games to take apart.
+- [The example games](examples.md): eleven games to take apart.
 - [Game design](design-index.md): how games work underneath. The loop, the maths and the physics, a jump worked out from first
   principles, collisions, game feel, cameras, enemies and level building, with about a hundred small demos you can run on the
   console and change as you read.

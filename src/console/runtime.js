@@ -19,7 +19,7 @@
 // =====================================================================
 
 import { explainError } from '../help/errors.js';
-import { SCREEN_W, SCREEN_H, FPS, rgb15 } from './specs.js';
+import { SCREEN_W, SCREEN_H, FPS, rgb15, PATTERN_ROWS, ROWS_PER_BEAT } from './specs.js';
 import { Juice } from './juice.js';
 import { collisionApi } from './collide.js';
 import { Dialog } from './dialog.js';
@@ -102,6 +102,7 @@ export class Runtime {
     this.current = null;
     this.sceneFade = null;
     this.frame = 0;
+    this.musicNow = -1;
     this.paused = false;
     this.watches.clear();
     this.hitboxes = [];
@@ -385,6 +386,42 @@ export class Runtime {
     return true;
   }
 
+  // ---- the music clock ----
+
+  /**
+   * musicpos(): where the playing song is: { song, pos, pattern, row, beat, secs, bpm, len }, or null
+   * when no song plays. `beat` counts quarter notes from the top of the song with a fraction (it
+   * keeps counting when the song loops); `secs` is the same thing in seconds; `len` is the song's
+   * length in beats; pos / pattern / row say where that is in the MUSIC tab.
+   *
+   * The time comes from the AUDIO clock (sound.musicTime), not from counted frames: a slow frame
+   * does not make it late. Where there is no sound hardware (the tests, a browser with no audio)
+   * a silent clock stands in, counted in game frames from the frame music() was called, so
+   * headless play is exact and repeatable.
+   *
+   * musicpos(beat) moves the playing song to that beat (to carry on after a pause) and returns
+   * the new position.
+   */
+  _musicpos(seek) {
+    const i = this.musicNow, song = this.ram?.songs?.[i], snd = this.sound;
+    if (!song) return null;
+    const bpm = Math.min(400, Math.max(30, song.bpm || 120));      // the same limits the sound chip uses
+    const len = song.order.length * PATTERN_ROWS / ROWS_PER_BEAT;
+    const real = !!snd.ctx && typeof snd.musicTime === 'function';
+    if (seek !== undefined) {
+      const b = Math.max(0, +seek || 0);
+      if (real) snd.playMusic(song, { beat: b });
+      else this.musicFrame = this.frame - b * 60 / bpm * FPS;
+    }
+    const secs = real ? snd.musicTime() : (this.frame - this.musicFrame) / FPS;
+    if (secs === null) return null;                                // the song ended, or was never heard
+    const beat = secs * bpm / 60;
+    if (!real && song.loop === false && beat >= len) { this.musicNow = -1; return null; }
+    const r = Math.floor(Math.max(0, beat) * ROWS_PER_BEAT);
+    const pos = Math.floor(r / PATTERN_ROWS) % song.order.length;
+    return { song: i, pos, pattern: song.order[pos] ?? 0, row: r % PATTERN_ROWS, beat, secs, bpm, len };
+  }
+
   _fail(e) {
     this.stop();
     const { message, file, line, hint } = this._describe(e);
@@ -473,10 +510,13 @@ export class Runtime {
         if (n === null || n === -1) { this.musicNow = -1; return snd.stopMusic?.(); }
         const i = byName(this.ram.songs, n, 'music');
         if (!this.ram.songs[i]) throw new Error(`music(${n}): songs are numbered 0 to ${this.ram.songs.length - 1}`);
-        if (this.musicNow === i && snd.musicPlaying) return;      // already playing: don't restart it
+        if (this.musicNow === i && (snd.musicPlaying || (!snd.ctx && this._musicpos()))) return;   // already playing: don't restart it
         this.musicNow = i;
+        this.musicFrame = this.frame;     // for musicpos() where there is no sound hardware
         snd.playMusic?.(this.ram.songs[i]);
       },
+      // musicpos() says where the song is, by the audio clock; musicpos(beat) jumps the song to a beat
+      musicpos: (beat) => (this._loading && this.running && beat !== undefined ? null : this._musicpos(beat)),
       musicvol: (v = 1) => { snd.musicVolume = Math.min(1, Math.max(0, +v || 0)); },
       // sfx(n) or sfx("coin") plays a sound effect from the SFX tab
       sfx: (n, ch) => {

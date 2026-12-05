@@ -6,5 +6,10 @@ import { example as lantern } from './lantern.js';
 import { example as orbit } from './orbit.js';
 import { example as firefly } from './firefly.js';
 import { example as hollowlight } from './hollowlight.js';
+import { example as stockroom } from './stockroom.js';
+import { example as ricochet } from './ricochet.js';
+import { example as skyfire } from './skyfire.js';
+import { example as garrison } from './garrison.js';
+import { example as beatline } from './beatline.js';
 
-export const EXAMPLES = [hello, skyline, lantern, orbit, firefly, hollowlight];
+export const EXAMPLES = [hello, skyline, lantern, orbit, firefly, hollowlight, stockroom, ricochet, skyfire, garrison, beatline];
