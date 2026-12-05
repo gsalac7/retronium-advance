@@ -129,6 +129,8 @@ different palette on the left, the picked tiles are only *shown* in it, and a no
 nothing has changed yet." Press **Use palette 3** to keep it, or **Stop trying** to go back. The **Tiles** page
 on the right has the same button, and says which palette the picked tiles use now.
 If the tiles are still blank and you start drawing while trying a palette, they quietly take it.
+Changing a tile's usual palette does not repaint maps: each map cell remembers the palette it was painted
+with, so cells already on a map keep theirs until you paint them again.
 
 Maps and `spr()` can still choose a different palette each time a tile is used, so one slime drawing can be a
 green slime and a red slime:

@@ -375,7 +375,7 @@ fset(5, 0, true)
 
 ### `solid(x, y)`
 
-Is there a wall at pixel x, y? True if a tile there (on any collision layer) has flag 0 switched on.
+Is there a wall at pixel x, y? True if a tile there (on any collision layer) has flag 0 switched on. Outside the map counts as empty, so put walls round the edge (or check mapw()/maph()) if the player must not walk off.
 
 ```js
 if (solid(p.x + 4, p.y + 16)) onFloor = true;
@@ -407,7 +407,7 @@ if (overlap(player, coin)) score++;
 
 ### `move(obj, dx, dy)`
 
-Move obj (with x, y, w, h) by dx, dy, stopping right at walls. Returns { x, y, ground }: did it bump sideways, bump up or down, is it standing on something?
+Move obj (with x, y, w, h) by dx, dy, stopping right at walls (outside the map is not a wall). Returns { x, y, ground }: did it bump sideways, bump up or down, is it standing on something?
 
 ```js
 const hit = move(p, p.vx, p.vy);

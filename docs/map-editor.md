@@ -103,6 +103,10 @@ appear many ways without drawing it again.
 
 Picking a new tile from the sheet turns the flips off again.
 
+A painted cell keeps the palette it was painted with. If you later change a tile's usual palette in the Art
+tab, cells you already painted with **tile's own** keep the old one; paint them again (or use **Replace**,
+which keeps each cell's palette, after picking the new colours) to bring them up to date.
+
 ## Layers
 
 The **Layers** card lists the four layers with the front one at the top: **Layer 3 · front** down to

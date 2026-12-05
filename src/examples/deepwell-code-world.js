@@ -402,7 +402,7 @@ export const BACKDROP = String.raw`
 // drawn behind the room at a fraction of the camera's speed (parallax).
 
 import AREAS from './data/areas.json';
-import { game, C, PAL } from './state.js';
+import { game, C, PAL, T } from './state.js';
 import { banner } from './fx.js';
 
 export function setArea(i) {
@@ -430,5 +430,20 @@ export function drawBackdrop(cx, cy, forever) {
   layer(0, { parallax: a.far, wrap: !!forever });
   layer(1, { parallax: a.near, parallaxY: 0, wrap: !!forever });
   usemap('room');           // everything else (and all collisions) uses the room map
+}
+
+// The water's surface has two pictures (the "water" animation in the ART tab).
+// A map cell cannot play an animation, so every 24 frames this swaps the two
+// pictures in the tile sheet itself: every surface cell in the room ripples at
+// once, for the price of 256 pixel writes. (sget/sset read and write the sheet.)
+export function rippleWater() {
+  if (frame() % 24) return;
+  const ax = (T.WATER_TOP % 32) * 8, ay = flr(T.WATER_TOP / 32) * 8;
+  const bx = (T.WATER_TOP2 % 32) * 8, by = flr(T.WATER_TOP2 / 32) * 8;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const keep = sget(ax + x, ay + y);
+    sset(ax + x, ay + y, sget(bx + x, by + y));
+    sset(bx + x, by + y, keep);
+  }
 }
 `;

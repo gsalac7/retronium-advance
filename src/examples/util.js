@@ -10,7 +10,7 @@
 import { emptyCart } from '../cart.js';
 import {
   SHEET_COLS, TILE_COUNT, hexTo15, cellOf, cellIndex, newMap, newInstrument, newSfx, PATTERN_ROWS, NOTE_OFF, SFX_STEPS,
-  SFX_BASE_NOTE, SAMPLE_RATE, SAMPLE_MAX, LAYER_COUNT,
+  SFX_BASE_NOTE, SAMPLE_RATE, SAMPLE_MAX, LAYER_COUNT, MAP_COUNT,
 } from '../console/specs.js';
 import { noteToMidi } from '../console/sound.js';
 
@@ -65,8 +65,10 @@ export function flagBlock(cart, n, w, h, bits) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) flags(cart, { [n + x + y * SHEET_COLS]: bits });
 }
 
-/** Add a map and return its number. */
+/** Add a map and return its number. A project holds at most 16; saving would quietly drop the rest, so say so now. */
 export function addMap(cart, name, w, h) {
+  if (cart.maps.length >= MAP_COUNT) throw new Error(`addMap("${name}"): a project can hold ${MAP_COUNT} maps. Keep rooms as data and stamp them into one map with mset() instead.`);
+  if (cart.maps.some((m) => m.name === name)) throw new Error(`addMap("${name}"): another map already has that name, and usemap() would only ever find the first`);
   cart.maps.push(newMap(name, w, h));
   return cart.maps.length - 1;
 }

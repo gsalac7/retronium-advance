@@ -699,7 +699,11 @@ function renderProject() {
   section('Maps', cart.maps.length < MAP_COUNT ? async () => {
     const name = await promptBox({ title: 'New map', label: 'A name for the map (you use it in code: usemap("name")).', value: `map ${cart.maps.length}`, confirm: 'Create' });
     if (name === null) return;
-    cart.maps.push(newMap(name.slice(0, 24) || `map ${cart.maps.length}`));
+    // usemap("name") finds a map by its name, so two maps must never share one
+    let fresh = name.trim().slice(0, 24) || `map ${cart.maps.length}`;
+    for (let n = 2; cart.maps.some((m) => m.name === fresh); n++) fresh = `${name.trim().slice(0, 20) || 'map'} ${n}`;
+    if (fresh !== name.trim()) toast(`Called it "${fresh}": names must be different`);
+    cart.maps.push(newMap(fresh));
     app.changed('maps');
     openTab('maps', { map: cart.maps.length - 1 });
   } : null, 'Add a map');

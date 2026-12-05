@@ -81,11 +81,11 @@ export const API_DOCS = {
   fset: { group: 'maps', args: ['n', 'bit', 'on'], doc: 'Switch flag bit (0-7) of tile n on or off from code.', ex: 'fset(5, 0, true)' },
 
   // ---- collisions ----
-  solid: { group: 'collide', args: ['x', 'y'], doc: 'Is there a wall at pixel x, y? True if a tile there (on any collision layer) has flag 0 switched on.', ex: 'if (solid(p.x + 4, p.y + 16)) onFloor = true;' },
+  solid: { group: 'collide', args: ['x', 'y'], doc: 'Is there a wall at pixel x, y? True if a tile there (on any collision layer) has flag 0 switched on. Outside the map counts as empty, so put walls round the edge (or check mapw()/maph()) if the player must not walk off.', ex: 'if (solid(p.x + 4, p.y + 16)) onFloor = true;' },
   flagat: { group: 'collide', args: ['x', 'y', 'bit'], doc: 'Does a tile at pixel x, y have this flag? For water, ladders, doors, tall grass...', ex: 'if (flagat(p.x + 8, p.y + 20, 2)) startBattle();' },
   collidelayers: { group: 'collide', args: ['...layers'], doc: 'Choose which map layers count as walls for solid(), flagat() and move(). collidelayers() means all four.', ex: 'collidelayers(1)  // only layer 1 blocks' },
   overlap: { group: 'collide', args: ['a', 'b'], doc: 'Are two things touching? Each is an object with x and y (and w, h if it isn\'t 8×8).', ex: 'if (overlap(player, coin)) score++;' },
-  move: { group: 'collide', args: ['obj', 'dx', 'dy'], doc: 'Move obj (with x, y, w, h) by dx, dy, stopping right at walls. Returns { x, y, ground }: did it bump sideways, bump up or down, is it standing on something?', ex: 'const hit = move(p, p.vx, p.vy);\nif (hit.y) p.vy = 0;' },
+  move: { group: 'collide', args: ['obj', 'dx', 'dy'], doc: 'Move obj (with x, y, w, h) by dx, dy, stopping right at walls (outside the map is not a wall). Returns { x, y, ground }: did it bump sideways, bump up or down, is it standing on something?', ex: 'const hit = move(p, p.vx, p.vy);\nif (hit.y) p.vy = 0;' },
 
   // ---- input ----
   btn: { group: 'input', args: ['b', 'player?'], doc: 'Is button b held down? b is "left" "right" "up" "down" "a" "b" "l" "r" "start" or "select". Keyboard: arrows, Z, X, A, S, Enter, Shift. A gamepad just works. Add 2 for a second gamepad.', ex: 'if (btn("left")) x -= 1;' },
