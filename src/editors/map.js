@@ -27,6 +27,7 @@ import {
   TILE_COUNT, SHEET_COLS, SHEET_PX, MAP_COUNT, MAP_MAX, LAYER_COUNT, CELL_TILE, CELL_FLIPX, CELL_FLIPY, rgb15to24,
 } from '../console/specs.js';
 import { h, UndoStack, pixelColors, blitTile, blitCell, download, pickFile, clamp } from './shared.js';
+import { addMap } from '../cart.js';
 import { resizedLayers, cellsCutOff, copyRegion, floodCells, stampCells, layerToCsv, csvToTiles } from './map-ops.js';
 
 const ZOOMS = [1, 2, 3, 4];
@@ -816,14 +817,11 @@ export function createMapEditor(app) {
     const maps = cart().maps, m = map();
     if (maps.length >= MAP_COUNT) { app.toast(`A project can hold ${MAP_COUNT} maps`, 'bad'); return; }
     dropFloat();
-    let name = `${m.name} copy`.slice(0, 24);
-    for (let n = 2; maps.some((x) => x.name === name); n++) name = `${m.name.slice(0, 18)} copy ${n}`;
     mark([], true);
-    maps.splice(st.cur + 1, 0, { name, w: m.w, h: m.h, layers: m.layers.map((l) => l.slice()) });
-    st.cur++;
+    st.cur = addMap(cart(), { name: `${m.name.slice(0, 19)} copy`, w: m.w, h: m.h, layers: m.layers.map((l) => l.slice()) }, st.cur + 1);
     sel = null;
     mapsChanged();
-    app.toast(`Made "${name}"`, 'good');
+    app.toast(`Made "${map().name}"`, 'good');
   }
   async function remove() {
     const maps = cart().maps, m = map();

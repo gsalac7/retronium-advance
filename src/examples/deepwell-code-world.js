@@ -15,7 +15,7 @@ export const TILES = String.raw`
 // Every question about the map is asked here, so the rest of the game
 // never touches tile numbers.
 
-import { F } from './state.js';
+import { F, T } from './state.js';
 
 export const tileAt = (px, py, layer) => mget(flr(px / 8), flr(py / 8), layer === undefined ? 1 : layer);
 export const flagAt = (px, py, bit) => fget(tileAt(px, py, 1), bit);
@@ -53,6 +53,25 @@ export function setBlock(bx, by, tile, layer) {
   const l = layer === undefined ? 1 : layer, x = bx * 2, y = by * 2;
   mset(x, y, tile, l); mset(x + 1, y, tile ? tile + 1 : 0, l);
   mset(x, y + 1, tile ? tile + 32 : 0, l); mset(x + 1, y + 1, tile ? tile + 33 : 0, l);
+}
+
+// The water's surface has two pictures: the "water" animation in the ART tab.
+// A map cell cannot play an animation, so whenever the animation moves on,
+// the two pictures swap places in the tile sheet itself (sget/sset read and
+// write it). Every surface cell in the room ripples at once, for the price of
+// 256 pixel writes, and the speed is whatever the ART tab says.
+let surface = T.WATER_TOP;        // the picture the WATER_TOP cells show now
+export function rippleWater() {
+  const now = anim('water');
+  if (now === surface) return;
+  surface = now;
+  const ax = (T.WATER_TOP % 32) * 8, ay = flr(T.WATER_TOP / 32) * 8;      // 32 tiles to a sheet row
+  const bx = (T.WATER_TOP2 % 32) * 8, by = flr(T.WATER_TOP2 / 32) * 8;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const keep = sget(ax + x, ay + y);
+    sset(ax + x, ay + y, sget(bx + x, by + y));
+    sset(bx + x, by + y, keep);
+  }
 }
 `;
 
@@ -402,7 +421,7 @@ export const BACKDROP = String.raw`
 // drawn behind the room at a fraction of the camera's speed (parallax).
 
 import AREAS from './data/areas.json';
-import { game, C, PAL, T } from './state.js';
+import { game, C, PAL } from './state.js';
 import { banner } from './fx.js';
 
 export function setArea(i) {
@@ -430,20 +449,5 @@ export function drawBackdrop(cx, cy, forever) {
   layer(0, { parallax: a.far, wrap: !!forever });
   layer(1, { parallax: a.near, parallaxY: 0, wrap: !!forever });
   usemap('room');           // everything else (and all collisions) uses the room map
-}
-
-// The water's surface has two pictures (the "water" animation in the ART tab).
-// A map cell cannot play an animation, so every 24 frames this swaps the two
-// pictures in the tile sheet itself: every surface cell in the room ripples at
-// once, for the price of 256 pixel writes. (sget/sset read and write the sheet.)
-export function rippleWater() {
-  if (frame() % 24) return;
-  const ax = (T.WATER_TOP % 32) * 8, ay = flr(T.WATER_TOP / 32) * 8;
-  const bx = (T.WATER_TOP2 % 32) * 8, by = flr(T.WATER_TOP2 / 32) * 8;
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const keep = sget(ax + x, ay + y);
-    sset(ax + x, ay + y, sget(bx + x, by + y));
-    sset(bx + x, by + y, keep);
-  }
 }
 `;

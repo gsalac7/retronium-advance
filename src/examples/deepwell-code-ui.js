@@ -294,7 +294,8 @@ import { loadRoom, markSeen } from '../rooms.js';
 import { roomAtWorld } from '../world.js';
 import { tryDoors } from '../blocks.js';
 import { cam, follow, snapCamera } from '../camera.js';
-import { drawBackdrop, rippleWater } from '../backdrop.js';
+import { drawBackdrop } from '../backdrop.js';
+import { rippleWater } from '../tiles.js';
 import { updateBanner, drawBanner } from '../fx.js';
 import { drawHud, drawHints } from '../ui/hud.js';
 import { drawMap } from '../ui/map.js';
@@ -353,6 +354,7 @@ scenes.play = {
   },
 
   update() {
+    rippleWater();                           // first, so the water still moves while paused
     readPad();
     if (game.paused) return updatePause();
     if (game.mapOpen) { if (pad.select || pad.start || btnp('b') || mbtnp()) game.mapOpen = false; return; }
@@ -392,7 +394,6 @@ scenes.play = {
     drawBoss();
     drawHero();
     // water goes in FRONT, wobbling row by row, so Wren is seen through it
-    rippleWater();
     layer(2, { lineScroll: (y) => sin(t() * 2 + y * 0.3) * 1.5 });
     drawHints();
     particles();

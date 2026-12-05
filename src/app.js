@@ -14,7 +14,7 @@ import { Input, KEYMAP, isEditable } from './console/input.js';
 import { Sound } from './console/sound.js';
 import { Runtime } from './console/runtime.js';
 import { MAP_COUNT, FILE_COUNT, newMap, SONG_COUNT, SFX_COUNT, INSTRUMENT_COUNT, newInstrument } from './console/specs.js';
-import { emptyCart, toJSON, fromJSON, validFileName, songUsed, sfxUsed, CART_EXT } from './cart.js';
+import { emptyCart, toJSON, fromJSON, validFileName, songUsed, sfxUsed, addMap, CART_EXT } from './cart.js';
 import * as storage from './storage.js';
 import { h, download, pickFile, escapeHtml } from './editors/shared.js';
 import { createCodeEditor } from './editors/code.js';
@@ -699,13 +699,12 @@ function renderProject() {
   section('Maps', cart.maps.length < MAP_COUNT ? async () => {
     const name = await promptBox({ title: 'New map', label: 'A name for the map (you use it in code: usemap("name")).', value: `map ${cart.maps.length}`, confirm: 'Create' });
     if (name === null) return;
-    // usemap("name") finds a map by its name, so two maps must never share one
-    let fresh = name.trim().slice(0, 24) || `map ${cart.maps.length}`;
-    for (let n = 2; cart.maps.some((m) => m.name === fresh); n++) fresh = `${name.trim().slice(0, 20) || 'map'} ${n}`;
-    if (fresh !== name.trim()) toast(`Called it "${fresh}": names must be different`);
-    cart.maps.push(newMap(fresh));
+    const wanted = (name.trim() || `map ${cart.maps.length}`).slice(0, 24);
+    const i = addMap(cart, newMap(wanted));
+    if (i < 0) { toast(`A project can hold ${MAP_COUNT} maps`); return; }
+    if (cart.maps[i].name !== wanted) toast(`Called it "${cart.maps[i].name}": another map is already called "${wanted}"`);
     app.changed('maps');
-    openTab('maps', { map: cart.maps.length - 1 });
+    openTab('maps', { map: i });
   } : null, 'Add a map');
   cart.maps.forEach((m, i) => kids.push(item(m.name, 'map', false, () => openTab('maps', { map: i }), { title: `${m.name}: ${m.w}×${m.h} tiles` })));
 

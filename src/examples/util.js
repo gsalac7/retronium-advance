@@ -7,7 +7,7 @@
 //  note names. Each helper fills in part of a project (see cart.js).
 // =====================================================================
 
-import { emptyCart } from '../cart.js';
+import { emptyCart, freeMapName, addMap as addCartMap } from '../cart.js';
 import {
   SHEET_COLS, TILE_COUNT, hexTo15, cellOf, cellIndex, newMap, newInstrument, newSfx, PATTERN_ROWS, NOTE_OFF, SFX_STEPS,
   SFX_BASE_NOTE, SAMPLE_RATE, SAMPLE_MAX, LAYER_COUNT, MAP_COUNT,
@@ -65,12 +65,15 @@ export function flagBlock(cart, n, w, h, bits) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) flags(cart, { [n + x + y * SHEET_COLS]: bits });
 }
 
-/** Add a map and return its number. A project holds at most 16; saving would quietly drop the rest, so say so now. */
+/**
+ * Add a map and return its number. An example's code finds its maps by name, so where the
+ * Maps tab would quietly pick another name ("cave 2") or refuse, this stops the build instead.
+ */
 export function addMap(cart, name, w, h) {
-  if (cart.maps.length >= MAP_COUNT) throw new Error(`addMap("${name}"): a project can hold ${MAP_COUNT} maps. Keep rooms as data and stamp them into one map with mset() instead.`);
-  if (cart.maps.some((m) => m.name === name)) throw new Error(`addMap("${name}"): another map already has that name, and usemap() would only ever find the first`);
-  cart.maps.push(newMap(name, w, h));
-  return cart.maps.length - 1;
+  if (freeMapName(cart.maps, name) !== name) throw new Error(`addMap("${name}"): another map already has that name (or it is longer than 24 letters), and usemap() would never find this one`);
+  const m = addCartMap(cart, newMap(name, w, h));
+  if (m < 0) throw new Error(`addMap("${name}"): a project can hold ${MAP_COUNT} maps. Keep rooms as data and stamp them into one map with mset() instead.`);
+  return m;
 }
 
 /** Replace map 0 (every project starts with one) with a map of this name and size. */

@@ -151,6 +151,27 @@ function instrumentFromJSON(raw) {
   return i;
 }
 
+// ---- maps ----
+// usemap("name") finds a map by its name, so no two maps may share one, and a
+// project holds at most MAP_COUNT of them. Every way of adding a map (the Maps
+// tab, the sidebar, the example builders, loading a file) goes through here.
+
+/** A name no map has yet: `wanted` itself if it is free, else "wanted 2", "wanted 3"... (always 24 letters at most). */
+export function freeMapName(maps, wanted) {
+  const base = String(wanted).trim().slice(0, 24) || 'map';
+  let name = base;
+  for (let n = 2; maps.some((m) => m.name === name); n++) name = `${base.slice(0, 23 - String(n).length)} ${n}`;
+  return name;
+}
+
+/** Put a map into the project at position `at` (the end if left out), under a free name. Returns its number, or -1 if the project already holds MAP_COUNT maps. */
+export function addMap(cart, map, at = cart.maps.length) {
+  if (cart.maps.length >= MAP_COUNT) return -1;
+  map.name = freeMapName(cart.maps, map.name);
+  cart.maps.splice(at, 0, map);
+  return at;
+}
+
 /** Is this a file name the project can hold? Letters, digits, - _ . and / for folders. */
 export function validFileName(name) {
   return /^[\w\-.]+(\/[\w\-.]+)*\.(js|json|txt)$/.test(name) && !name.includes('..') && name.length <= 60;
@@ -174,12 +195,13 @@ export function fromJSON(obj) {
   cart.tilePal = unrle(obj.tilePal, TILE_COUNT).map((v) => v & 15);
   cart.flags = unrle(obj.flags, TILE_COUNT);
   if (Array.isArray(obj.maps) && obj.maps.length) {
-    cart.maps = obj.maps.slice(0, MAP_COUNT).map((m, k) => {
+    cart.maps = [];
+    obj.maps.slice(0, MAP_COUNT).forEach((m, k) => {
       const w = int(m?.w, 1, MAP_MAX, 30), h = int(m?.h, 1, MAP_MAX, 20);
-      return {
-        name: String(m?.name ?? `map ${k}`).slice(0, 24), w, h,
+      addMap(cart, {   // a file with two maps of one name gets "cave" and "cave 2", so usemap() can reach both
+        name: String(m?.name ?? `map ${k}`), w, h,
         layers: Array.from({ length: LAYER_COUNT }, (_, l) => unrle(m?.layers?.[l], w * h, true)),
-      };
+      });
     });
   }
   if (Array.isArray(obj.anims)) {
