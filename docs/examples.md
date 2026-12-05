@@ -1,6 +1,6 @@
 # The example games
 
-Eleven games come with Retronium Advance. Each is a complete project made with the same tools you have,
+Thirteen games come with Retronium Advance. Each is a complete project made with the same tools you have,
 and each was written to be read: short files, plenty of comments, nothing hidden.
 
 Open one from **Project ▾ → Example games**. It becomes a project of your own, so change anything you like;
@@ -22,6 +22,8 @@ lines to see which file does what. Change a number, press Run again, see what ha
 | Emberwing | shoot-'em-up | 36 | bullet patterns from maths, object pools, a stage as a timeline, bosses |
 | Tidewatch | tower defence | 30 | pathfinding with a flow field, placing things with the mouse, an economy |
 | Beatline Junction | rhythm game | 34 | the music clock, timing windows, latency |
+| Reedmarch | turn-based tactics | 43 | a turn as a state machine, movement ranges and A*, a combat forecast, a utility AI, undo and rewind |
+| Puddlewick | cosy farm and shop sim | 49 | a game clock apart from frames, state machines from data, catching up on unwatched time, inventory and grid UI, a balanced economy, villager timetables, a versioned save |
 
 ## Hello, Advance
 
@@ -233,6 +235,63 @@ What it shows:
 - **Judging in milliseconds**: perfect, great, good and miss, combo, accuracy and grade.
 - **Latency**: why the player hears and sees late, and a calibration screen that measures it.
 - **Holds, pausing and coming back in sync**, and feedback that lands exactly on the beat.
+
+## Reedmarch
+
+> There is a full walk-through of how this game is built, with exercises: [the tutorial](tutorial-skirmish.md).
+> Every class, terrain, item and battle is listed in [the manual](skirmish.md).
+
+Wren, a ferry-keeper's daughter, and her village militia take six small battlefields back from Baron Osk's
+Tollmen. It is a turn-based tactics game on a square grid: each turn every unit walks and then does one
+thing, then the Tollmen do the same. The battles ask for different things: rout them, hold a mill, walk a
+ferryman through fog, seize a gate, beat the Baron. Your militia gain experience and levels as the campaign
+goes on, and the game saves at the start of every turn.
+
+D-pad to move the cursor, A to choose, B to go back or take a move back, L and R to hop between units, START
+for the camp menu (end turn, auto turn, rewind) and SELECT to see what the computer is thinking. Or play it
+all with the mouse: point, click, right-click to go back, the wheel to hop.
+
+What it shows:
+
+- **A turn as a state machine**: twelve small states (idle, move, action, target, anim, foe and the rest), one `go()` to change state, and a trace switch that logs every change.
+- **Flood fill and A***: movement ranges by Dijkstra's algorithm with terrain costs, the route under the cursor by A*, and a guess that is never too high.
+- **A combat formula with a forecast**: the panel, the fight and the computer all call the same `forecast()`, so the numbers shown are the numbers used. Weapon triangle, line of sight, double strikes and criticals.
+- **Seeded dice**: one number holds the whole future, which gives rewind, saving in the middle of a battle and repeatable tests.
+- **A utility AI**: every square and action scored by a sum of weighted opinions; temperaments (hunter, sniper, guard, raider...) are rows in `data/ai.json`, and an overlay prints the scores on the map.
+- **Rules apart from pictures**: actions change the board at once and return events; an animation queue acts them out, so the computer and the tests never wait.
+- **Data-driven**: classes, terrain, items, temperaments, roster, difficulty, story and six maps drawn as text, all JSON.
+- **One list widget** for every menu, one `pad` for keyboard, gamepad and mouse, fog of war, undo that will not let you scout, experience and level-ups.
+- **Many small files**: 30 code files and 13 data files in folders.
+
+## Puddlewick
+
+> There is a full walk-through of how this game is built, with exercises: [the tutorial](tutorial-homestead.md).
+> Every crop, recipe and villager is listed in [the manual](homestead.md).
+
+A small farm at the edge of a small town. Till, plant and water, then sleep while the crops grow. Sell at the stalls,
+where prices drop if you sell too much of one thing, or drop things in the shipping bin. Five villagers keep their own
+timetables; talk and give presents to earn hearts, recipes and gifts. Hens, goats, a jam pot, a cheese press, a stove
+and a pond. Four seasons of seven days, about fifteen minutes each, and a review at the end of every year. It cannot
+be lost. Keyboard, gamepad or mouse.
+
+What it shows:
+
+- **A game clock decoupled from frames**: game minutes pile up at a speed (1 walking, 0 in menus, 90 asleep), and
+  `advance()` in `clock.js` is the only place time moves.
+- **Crops as data-driven state machines**: a crop is `{ kind, stage, age }` plus a row of `data/crops.json`;
+  `growOne()` in `crops.js` is the whole rulebook and never names a crop.
+- **Catching up on time you did not watch**, three ways: the night is stepped (`dayend.js`), machines store the minute
+  they will be done (`machines.js`), and villagers are worked out from the clock (`villagers.js`).
+- **A changeable world stored small**: soil, crops and objects are three lists; the map is only a picture of them, and
+  the save packs the soil with run-length text.
+- **One answer to "what would A do here?"** for the facing tile and the mouse (`tools.js`), so the hint and the button
+  can never disagree.
+- **An inventory** with all-or-nothing stacks, a hotbar, drag and drop, and one grid helper that works with the
+  D-pad, the mouse and the wheel (`items.js`, `ui/grid.js`).
+- **Everything as JSON**: items, crops, recipes, machines, animals, shops, places, villagers, requests and seasons.
+- **An economy** balanced with a script (in the tutorial), and prices that answer back when you sell too much (`shop.js`).
+- **Seeded weather with a forecast**, villager lines and forage from `hash(seed, day, salt)`: the same after a reload.
+- **A versioned save** with step-by-step migration from older formats (`save.js`).
 
 ## How the examples are stored
 
