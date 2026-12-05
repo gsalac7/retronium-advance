@@ -260,7 +260,7 @@ const titleScene = {
     resetpal();           // undo the last floor's colours
     resetFx();
     cursor();
-    music('still');
+    music('theme');
     scenes.replay = false;
   },
 

@@ -33,6 +33,9 @@ function instruments(cart) {
   instrument(cart, 7, 'zap', { type: 'pulse', duty: 0, d: 2, s: 7, r: 1, vol: 9 });
   instrument(cart, 8, 'chime', { type: 'wave', wave: wave((p) => 0.5 * Math.sin(p * TAU) + 0.3 * Math.sin(p * TAU * 2) + 0.2 * Math.sin(p * TAU * 5)), d: 9, s: 2, r: 9, vol: 11 });
   instrument(cart, 9, 'drum', { type: 'noise', d: 3, s: 0, r: 2, vol: 10 });
+  // for the title theme: a bright brass lead that swells a little, and a soft horn under it
+  instrument(cart, 10, 'brass', { type: 'pulse', duty: 2, a: 1, d: 5, s: 11, r: 4, vol: 12, vib: 2 });
+  instrument(cart, 11, 'horn', { type: 'wave', wave: wave((p) => 0.55 * Math.sin(p * TAU) + 0.3 * Math.sin(p * TAU * 2) + 0.15 * Math.sin(p * TAU * 4)), a: 4, d: 7, s: 10, r: 6, vol: 8 });
 }
 
 function songs(cart) {
@@ -98,6 +101,40 @@ function songs(cart) {
   part(11, 1, 'F2 . . . . . . . . . . . . . . . E2 . . . . . . . . . . . . . . .', 1, 9);
   part(11, 2, 'C4 . . . . . . . . . . . . . . . B3 . . . . . . . . . . . . . . .', 3, 9);
   song(cart, 5, 'still', { bpm: 80, order: [10, 11] });
+
+  // "theme": the title screen. Grand, but something you can hum on the way down the stairs.
+  // D minor, the big-film chords i - bVI - bIII - bVII (Dm Bb F C). The whole tune grows from
+  // one bar: a pickup that leaps up a fourth, two steps up, and a fall back ("da-DAA da-DAAA da-da").
+  //   12  A   the motif on Dm, then its echo on Bb
+  //   13  A   the motif a third higher on F; it stops on C, a question
+  //   14  A'  the motif on Gm, then an A major chord that pulls hard back home (the answer)
+  //   15  B   long notes climbing over Bb and C, the horn and drums push
+  //   16  B   the top note of the whole tune (D6) once, then A major back to the start
+  // Channels: 0 brass lead, 1 bass jumping octaves, 2 plucked chords (A) or horn (B), 3 drums.
+  const arp = (a, b, c) => x(`${a} ${b} ${c} ${b}`, 4);
+  const oct = (lo, hi) => x(`${lo} . ${hi} .`, 4);
+  const BEAT = 'C3 . . . C5 . . . C3 . C3 . C5 . . .';
+  const DRIVE = 'C3 . C3 . C5 . . . C3 . C3 . C5 . C5 .';
+  part(12, 0, 'A4 . . D5 . . E5 . F5 . . . E5 . D5 . F5 . . D5 . . Bb4 . C5 . . . D5 . . .', 10, 12);
+  part(13, 0, 'C5 . . F5 . . G5 . A5 . . . G5 . F5 . E5 . . . . . . . G5 . . . E5 . . .', 10, 12);
+  part(14, 0, 'D5 . . G5 . . A5 . Bb5 . . . A5 . G5 . E5 . . F5 . . E5 . C#5 . . . A4 . . .', 10, 12);
+  part(15, 0, 'D5 . . . F5 . . . Bb5 . . . A5 . G5 . G5 . . . E5 . . . C6 . . . Bb5 . A5 .', 10, 12);
+  part(16, 0, 'A5 . . . . . F5 . D6 . . . . . . . C#6 . . . A5 . . . E5 . . . C#5 . . .', 10, 12);
+  part(12, 1, oct('D2', 'D3') + ' ' + oct('Bb1', 'Bb2'), 1, 11);
+  part(13, 1, oct('F2', 'F3') + ' ' + oct('C2', 'C3'), 1, 11);
+  part(14, 1, oct('G1', 'G2') + ' ' + oct('A1', 'A2'), 1, 11);
+  part(15, 1, oct('Bb1', 'Bb2') + ' ' + oct('C2', 'C3'), 1, 11);
+  part(16, 1, oct('D2', 'D3') + ' ' + oct('A1', 'A2'), 1, 11);
+  part(12, 2, arp('D4', 'F4', 'A4') + ' ' + arp('D4', 'F4', 'Bb4'), 2, 6);
+  part(13, 2, arp('C4', 'F4', 'A4') + ' ' + arp('C4', 'E4', 'G4'), 2, 6);
+  part(14, 2, arp('D4', 'G4', 'Bb4') + ' ' + arp('C#4', 'E4', 'A4'), 2, 6);
+  part(15, 2, 'D4 . . . . . . . F4 . . . . . . . E4 . . . . . . . G4 . . . . . . .', 11, 8);
+  part(16, 2, 'F4 . . . . . . . A4 . . . . . . . E4 . . . . . . . C#5 . . . . . . .', 11, 8);
+  for (const p of [12, 13]) part(p, 3, BEAT + ' ' + BEAT, 9, 8);
+  part(14, 3, BEAT + ' C3 . . . C5 . . . C5 . C5 . C5 C5 C5 C5', 9, 8);    // a roll into the B part
+  part(15, 3, DRIVE + ' ' + DRIVE, 9, 8);
+  part(16, 3, DRIVE + ' C3 . . . C5 . . . C5 C5 C5 C5 C5 C5 C5 C5', 9, 8); // and back to the top
+  song(cart, 6, 'theme', { bpm: 120, order: [12, 13, 12, 14, 15, 16] });
 }
 
 function effects(cart) {
