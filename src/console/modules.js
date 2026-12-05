@@ -96,9 +96,9 @@ export function transform(source, file = 'main.js') {
     late.push([name, name]);
     return `${ind}${kw}${name}`;
   });
-  // export const a = ..., export let b
-  code = code.replace(new RegExp(`^([ \\t]*)export\\s+(const|let|var)\\s+(${ID})`, 'gm'), (_all, ind, kw, name) => {
-    late.push([name, name]);
+  // export const a = ..., export let b   (and lists: export const W = 15, H = 10;)
+  code = code.replace(new RegExp(`^([ \\t]*)export\\s+(const|let|var)\\s+(${ID})`, 'gm'), (all, ind, kw, name, at, whole) => {
+    for (const n of [name, ...namesAfter(whole, at + all.length)]) late.push([n, n]);
     return `${ind}${kw} ${name}`;
   });
   // export default <something>
@@ -117,6 +117,37 @@ export function transform(source, file = 'main.js') {
   const head = hoisted.map((n) => `__exports.${n} = ${n};`).join(' ');
   const tail = late.map(getter).join(' ');
   return { code, head, tail, imports, exports: [...hoisted, ...late.map((l) => l[0])] };
+}
+
+/**
+ * The other names in a declaration list, read from just after the first name:
+ * for `export const W = 15, H = 10;` it returns ['H']. Commas inside brackets,
+ * strings and comments don't count. The list ends at a `;`, or at the end of a
+ * line that doesn't finish with a comma.
+ */
+function namesAfter(code, i) {
+  const names = [];
+  let depth = 0, last = '';
+  while (i < code.length) {
+    const ch = code[i];
+    if (ch === '"' || ch === "'" || ch === '`') {          // skip a string
+      for (i++; i < code.length && code[i] !== ch; i++) if (code[i] === '\\') i++;
+      i++; last = ch; continue;
+    }
+    if (ch === '/' && code[i + 1] === '/') { while (i < code.length && code[i] !== '\n') i++; continue; }
+    if (ch === '/' && code[i + 1] === '*') { const e = code.indexOf('*/', i + 2); i = e < 0 ? code.length : e + 2; continue; }
+    if ('([{'.includes(ch)) depth++;
+    else if (')]}'.includes(ch)) { if (--depth < 0) break; }
+    else if (depth <= 0 && ch === ';') break;
+    else if (depth <= 0 && ch === '\n' && last !== ',' && last !== '=') break;
+    else if (depth <= 0 && ch === ',') {
+      const m = new RegExp(`^\\s*(${ID})\\s*(?=[=,;\\n]|$)`).exec(code.slice(i + 1, i + 200));
+      if (m) names.push(m[1]);
+    }
+    if (!/\s/.test(ch)) last = ch;
+    i++;
+  }
+  return names;
 }
 
 // How many lines the wrapper adds above the file's own first line.
@@ -228,7 +259,9 @@ export function compileProject(files, api, { live = false } = {}) {
     const code = src.get(name);
     let hit = importsCache.get(name);
     if (!hit || hit.code !== code) { hit = { code, list: transform(code, name).imports }; importsCache.set(name, hit); }
-    return hit.list.map((p) => resolve(src, p) || p);
+    // a path that no longer resolves (its file was renamed or deleted) is kept with .js on, so it still
+    // matches the changed file's name and the importing file reloads and reports the missing file
+    return hit.list.map((p) => resolve(src, p) || (/\.\w+$/.test(p) ? p : `${p}.js`));
   }
 
   return {

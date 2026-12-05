@@ -398,11 +398,15 @@ function liveIdle() {
 function liveState(on) {
   clearTimeout(liveTimer);
   if (liveError) { liveError = null; editors.code.setLiveError(null); }
-  const b = $('#btn-run2');
-  b.textContent = on ? 'Restart' : 'Run';      // css/app.css draws the picture beside the word
-  b.classList.toggle('restart', on);
-  b.title = on ? 'Start the game again from the beginning (Ctrl/⌘ + Enter). Use it when a live edit leaves things in an odd state.' : 'Run the game (Ctrl/⌘ + Enter)';
-  queueMicrotask(liveIdle);      // (the console flips "running" just after telling us)
+  queueMicrotask(() => {         // (the console flips "running" just after telling us)
+    // Restart only when it is your own game running; during a Guide demo the button runs your project
+    const mine = on && runtime.cart === cart;
+    const b = $('#btn-run2');
+    b.textContent = mine ? 'Restart' : 'Run';      // css/app.css draws the picture beside the word
+    b.classList.toggle('restart', mine);
+    b.title = mine ? 'Start the game again from the beginning (Ctrl/⌘ + Enter). Use it when a live edit leaves things in an odd state.' : 'Run your game (Ctrl/⌘ + Enter)';
+    liveIdle();
+  });
 }
 /** Something was edited: app.changed() calls this. */
 function liveChanged(what) {
@@ -431,8 +435,10 @@ function liveResult(r) {
   if (r.ok) {
     if (liveError) { liveError = null; editors.code.setLiveError(null); }
     if (!r.reloaded?.length) return liveIdle();
-    awards.unlock('live-edit');
+    // a paused game draws once now; if that crashes the change is undone and onLive has already said "went back"
     if (runtime.paused) runtime.redraw();
+    if (liveError) return;
+    awards.unlock('live-edit');
     liveShow('updated', 'good', 'The running game has your change.');
     clearTimeout(liveFlash);
     liveFlash = setTimeout(liveIdle, 1200);
@@ -835,7 +841,9 @@ async function openExample({ example, file = 'main.js', find = '' }) {
   if (!editors.code.reveal(file, find)) toast(`"${find}" is not in ${file} any more (the code has changed).`);
 }
 
-Object.assign(app, { runDemo, updateDemo, stopDemo: stop, keepDemo, openExample });
+/** Is a game other than this demo or lesson on the console? (a box then waits for its Run button instead of taking over) */
+const gameBusy = () => runtime.running && !demo;
+Object.assign(app, { runDemo, updateDemo, stopDemo: stop, keepDemo, openExample, gameBusy });
 // build-along lessons in the Guide (src/editors/build-along.js): a trophy for finishing one
 app.award = (id) => awards.unlock(id);
 

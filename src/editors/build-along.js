@@ -30,7 +30,7 @@
 import {
   EditorView, EditorState, Prec, keymap, basicSetup, indentWithTab, javascript, syntaxHighlighting, indentUnit,
 } from '../../vendor/codemirror.js';
-import { vimKeys, followVimKeys } from './vim-keys.js';
+import { vimKeys, followVimKeys, unfollowVimKeys } from './vim-keys.js';
 import { codeHints } from './code-hints.js';
 import { codeHighlight, codeTheme } from './code.js';
 import { h } from './shared.js';
@@ -133,7 +133,7 @@ export function buildAlong(node, lesson, { app, owner }) {
         EditorView.updateListener.of((u) => { if (u.docChanged) edited(); }),
       ],
     }),
-  }));
+  }), { run: () => run(true), write: () => check() });   // in this box Vim :run plays the lesson and :w checks the step
   // Ctrl/⌘ + Enter anywhere else runs your project; inside the box it checks the step and must stop there.
   box.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') e.stopPropagation(); });
 
@@ -266,7 +266,10 @@ export function buildAlong(node, lesson, { app, owner }) {
     clearTimeout(timer);
     timer = setTimeout(() => {
       // swap the code inside the running game if the console can; otherwise (not started yet, or stopped) start it
-      if (!(owner.has(api) && status === 'running' && app.updateDemo(code()))) run(false);
+      if (owner.has(api) && status === 'running' && app.updateDemo(code())) return;
+      // never stop a game you are playing (maybe paused mid-level) just because you typed in a lesson
+      if (!owner.has(api) && app.gameBusy?.()) return;
+      run(false);
     }, 350);
   }
 
@@ -328,7 +331,7 @@ export function buildAlong(node, lesson, { app, owner }) {
   const api = {
     release() { status = 'idle'; clearTimeout(timer); paint(); },
     // The page is being replaced. A game that is playing keeps playing; it only loses its box.
-    destroy() { clearTimeout(timer); clearTimeout(saveTimer); remember(); owner.drop(api); view.destroy(); },
+    destroy() { clearTimeout(timer); clearTimeout(saveTimer); remember(); owner.drop(api); unfollowVimKeys(view); view.destroy(); },
   };
   paint();
   return api;

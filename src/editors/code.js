@@ -22,9 +22,9 @@
 
 import {
   EditorView, EditorState, StateEffect, StateField, Decoration, Prec, keymap,
-  basicSetup, indentWithTab, javascript, HighlightStyle, syntaxHighlighting, indentUnit, tags as t, vim, Vim,
+  basicSetup, indentWithTab, javascript, HighlightStyle, syntaxHighlighting, indentUnit, tags as t, vim,
 } from '../../vendor/codemirror.js';
-import { vimKeysOn, setVimKeys, onVimKeys } from './vim-keys.js';
+import { vimKeysOn, setVimKeys, onVimKeys, followVimKeys } from './vim-keys.js';
 import { createMinimap } from './minimap.js';
 import { codeHints } from './code-hints.js';
 import { h } from './shared.js';
@@ -162,9 +162,6 @@ function tweakNumbers(onTweak) {
 
 export function createCodeEditor(app) {
   let vimOn = vimKeysOn();
-  // Vim's own commands for the two things you do most: :w saves, :run plays
-  Vim.defineEx('write', 'w', () => { app.saveNow(); app.liveNow?.(); });
-  Vim.defineEx('run', 'run', () => app.run());
 
   const tabsEl = h('div.file-tabs');
   const host = h('div.code-host');
@@ -208,6 +205,8 @@ export function createCodeEditor(app) {
   ];
 
   const view = new EditorView({ parent: host, state: EditorState.create({ doc: '' }) });
+  // Vim's own commands for the two things you do most: :w saves, :run plays
+  followVimKeys(view, { write: () => { app.saveNow(); app.liveNow?.(); }, run: () => app.run() }, { follow: false });
   // the whole file in miniature, down the right-hand side (src/editors/minimap.js)
   const minimap = createMinimap(view, host, { on: app.settings?.minimap !== false });
 
@@ -262,7 +261,8 @@ export function createCodeEditor(app) {
   }
 
   /** Switch Vim keys on or off. Each file's editor is rebuilt (its undo history starts again). */
-  function setVim(on) { setVimKeys(on); }
+  let fromButton = false;
+  function setVim(on) { fromButton = true; setVimKeys(on); fromButton = false; }
   onVimKeys((on) => {
     vimOn = on;
     const keep = current;
@@ -270,7 +270,11 @@ export function createCodeEditor(app) {
     if (keep && fileOf(keep)) fileOf(keep).code = view.state.doc.toString();
     states.clear();
     current = null;
-    if (keep) { showFile(keep); view.dispatch({ selection: { anchor: Math.min(head, view.state.doc.length) } }); view.focus(); }
+    if (keep) showFile(keep);
+    if (keep) view.dispatch({ selection: { anchor: Math.min(head, view.state.doc.length) } });
+    // only take the keyboard when the VIM button under this editor was pressed, not the Settings tick box
+    if (!fromButton) return;
+    view.focus();
     app.toast(vimOn ? 'Vim keys on. Press i to type, Esc for commands, :w to save, :run to play.' : 'Vim keys off.');
   });
 

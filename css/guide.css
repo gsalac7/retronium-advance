@@ -157,7 +157,7 @@
   width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--panel); color: var(--ink-soft);
   font: 600 12px var(--sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
 }
-.build-dot.done { background: var(--good); border-color: var(--good); color: #fff; }
+.build-dot.done { background: var(--good); border-color: var(--good); color: var(--paper); }
 .build-dot.open { border-color: var(--accent); color: var(--accent); }
 .build-dot.locked { opacity: 0.45; cursor: default; }
 .build-dot.cur { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }

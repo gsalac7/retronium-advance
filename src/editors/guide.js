@@ -33,7 +33,7 @@
 import {
   EditorView, EditorState, Prec, keymap, basicSetup, indentWithTab, javascript, syntaxHighlighting, indentUnit,
 } from '../../vendor/codemirror.js';
-import { vimKeys, followVimKeys } from './vim-keys.js';
+import { vimKeys, followVimKeys, unfollowVimKeys } from './vim-keys.js';
 import { codeHints } from './code-hints.js';
 import { codeHighlight, codeTheme } from './code.js';
 import { h } from './shared.js';
@@ -147,12 +147,13 @@ export function createGuideEditor(app) {
 
   /** Read every page once and note its headings. Only happens when you first use the search box. */
   function buildIndex() {
-    index ||= Promise.all((nav || []).flatMap((g) => g.pages.map(async ([name, title]) => {
+    // wait for the page list first: searching before it arrives must not keep an empty index for good
+    index ||= loadNav().then(() => Promise.all((nav || []).flatMap((g) => g.pages.map(async ([name, title]) => {
       try {
         if (!pages.has(name)) pages.set(name, await fetchDoc(`${name}.md`));
         return { name, title, headings: headingsOf(pages.get(name)).filter((x) => x.level > 1) };
       } catch { return { name, title, headings: [] }; }
-    })));
+    }))));
     return index;
   }
 
@@ -189,7 +190,9 @@ export function createGuideEditor(app) {
   function scrollToHash(hash) {
     const target = hash && [...article.querySelectorAll('[id]')].find((n) => n.id === hash);
     if (!target) return false;
-    scroller.scrollTop = Math.max(0, target.offsetTop - 8);
+    // measure from the scroller itself (offsetTop would count the bar above it too)
+    const y = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    scroller.scrollTop = Math.max(0, y - 8);
     target.classList.remove('flash');
     void target.offsetWidth;      // restart the little highlight if it was already playing
     target.classList.add('flash');
@@ -334,7 +337,7 @@ export function createGuideEditor(app) {
           EditorView.updateListener.of((u) => { if (u.docChanged) edited(); }),
         ],
       }),
-    }));
+    }), { run: () => run(true) });   // Vim :run plays this demo, not your project
     // Ctrl/⌘ + Enter anywhere else runs your project; inside the box it runs the demo and must stop there.
     box.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') e.stopPropagation(); });
 
@@ -397,7 +400,7 @@ export function createGuideEditor(app) {
     const api = {
       release() { status = 'idle'; clearTimeout(timer); paint(); },
       // The page is being replaced. A demo that is playing keeps playing; it only loses its box.
-      destroy() { clearTimeout(timer); if (live === api) live = null; view.destroy(); },
+      destroy() { clearTimeout(timer); if (live === api) live = null; unfollowVimKeys(view); view.destroy(); },
     };
     paint();
     return api;
