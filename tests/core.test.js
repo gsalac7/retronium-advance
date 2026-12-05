@@ -267,6 +267,43 @@ function draw() { cls(0); camera(1000, 500); }` })), true, JSON.stringify(errors
   console.log('mouse ok: position, quick click, right button, wheel, touch, cursor');
 }
 
+// 7b2. A game that reads the mouse gets WASD as the D-pad and Q/E as L/R; other games keep A/S as L/R.
+{
+  const { gfx, input, rt } = makeRuntime();
+  const heard = {};
+  input.attach({ addEventListener: (type, f) => { heard[type] = f; } });
+  input.enabled = true;
+  const key = (type, code) => heard[type]({ code, target: null, preventDefault() {} });
+  const tap = (code) => { key('keydown', code); rt.step(); const held = [...input.cur]; key('keyup', code); rt.step(); return held; };
+
+  errors.length = 0;
+  rt.boot(project({ 'main.js': 'function update() {}' }));
+  assert.equal(input.wasd, false);
+  assert.deepEqual(tap('KeyA'), ['l'], 'A is L in a keyboard-only game');
+  assert.deepEqual(tap('KeyW'), [], 'W does nothing in a keyboard-only game');
+
+  rt.boot(project({ 'main.js': 'function update() { const m = mouse(); }\nfunction draw() { cls(0); print("{L} {DPAD}", 0, 0, 7); }' }));
+  assert.equal(input.wasd, true, 'mouse() in the code turns on the WASD layout');
+  assert.deepEqual(tap('KeyW'), ['up']); assert.deepEqual(tap('KeyA'), ['left']);
+  assert.deepEqual(tap('KeyS'), ['down']); assert.deepEqual(tap('KeyD'), ['right']);
+  assert.deepEqual(tap('KeyQ'), ['l']); assert.deepEqual(tap('KeyE'), ['r']);
+  assert.deepEqual(tap('ArrowUp'), ['up'], 'the arrows still work');
+  // two keys on one button: letting go of one keeps the button held
+  key('keydown', 'KeyA'); key('keydown', 'ArrowLeft'); key('keyup', 'KeyA'); rt.step();
+  assert.ok(input.btn('left'), 'still held by the arrow'); key('keyup', 'ArrowLeft');
+  assert.equal(gfx.wasd, true);
+  assert.deepEqual(errors, []);
+
+  // a live edit that takes the mouse out goes back to the usual layout
+  rt.live = true;
+  rt.boot(project({ 'main.js': 'function update() { mbtn(0); }' }));
+  assert.equal(input.wasd, true);
+  assert.ok(rt.swapCode({ 'main.js': 'function update() {}' }).ok);
+  assert.equal(input.wasd, false);
+  rt.stop();
+  console.log('mouse games: WASD moves, Q/E are L/R');
+}
+
 // 7c. Letterboxed full screen (object-fit: contain) and gamepad helpers.
 {
   const { pointerToScreen, padButtons } = await import('../src/console/input.js');
