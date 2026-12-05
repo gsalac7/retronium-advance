@@ -1,6 +1,6 @@
 # The example games
 
-Thirteen games come with Retronium Advance. Each is a complete project made with the same tools you have,
+Fourteen games come with Retronium Advance. Each is a complete project made with the same tools you have,
 and each was written to be read: short files, plenty of comments, nothing hidden.
 
 Open one from **Project ▾ → Example games**. It becomes a project of your own, so change anything you like;
@@ -24,6 +24,7 @@ lines to see which file does what. Change a number, press Run again, see what ha
 | Beatline Junction | rhythm game | 34 | the music clock, timing windows, latency |
 | Reedmarch | turn-based tactics | 43 | a turn as a state machine, movement ranges and A*, a combat forecast, a utility AI, undo and rewind |
 | Puddlewick | cosy farm and shop sim | 49 | a game clock apart from frames, state machines from data, catching up on unwatched time, inventory and grid UI, a balanced economy, villager timetables, a versioned save |
+| Moffhollow | simulation god game | 57 | utility AI with needs and smart objects, a state machine and a behaviour tree, a self-balancing food chain, a fixed time step with fast-forward, time-slicing, seeded worlds and a fingerprint, a lab that tunes numbers |
 
 ## Hello, Advance
 
@@ -292,6 +293,40 @@ What it shows:
 - **An economy** balanced with a script (in the tutorial), and prices that answer back when you sell too much (`shop.js`).
 - **Seeded weather with a forecast**, villager lines and forage from `hash(seed, day, salt)`: the same after a reload.
 - **A versioned save** with step-by-step migration from older formats (`save.js`).
+
+## Moffhollow
+
+> There is a full walk-through of how this game is built, with exercises: [the tutorial](tutorial-terrarium.md).
+
+A hollow bigger than the screen, full of moffs: small round creatures with six needs, moods, likes, friends,
+rivals and families. You mostly watch. Click a moff to read its needs, its mind (every choice it weighed and how
+much it liked each one) and its life story. When you want to, reach in: pick a moff up and carry it, feed it, calm
+it, introduce two moffs, dig a pond, plant clover, bring rain or a warm spell. Every power costs energy, which
+refills slowly, so you nudge rather than rule. Snibs eat the clover and hooms hunt the snibs; seasons turn and
+the book of discoveries fills up. Run it at 1x, 3x or 10x, or open the lab, which plays four worlds for a year each with the
+screen off and prints what happened. It cannot be won or lost. Mouse, keyboard or gamepad.
+
+What it shows:
+
+- **Utility AI**: each moff scores every option nearby with `scoreOf()` in `sim/brain.js`, where how much a
+  thing helps is weighed by how urgent each need is (`urgency()` in `sim/needs.js`), then picks one of the best
+  three by weight, so moffs are sensible but not all the same.
+- **Smart objects**: bushes, ponds and beds say what they offer in `data/objects.json`; the moff code never names
+  a bush.
+- **Hysteresis**: a busy moff only changes its mind when something is clearly better (COMMIT and SWITCH in
+  `brain.js`), so it does not dither.
+- **Three kinds of brain** side by side: utility AI for moffs, a state machine for snibs (`sim/snibs.js`), a
+  behaviour tree for hooms (`sim/hooms.js`).
+- **Actions as data**: steps such as `go`, `do`, `fx` and `gain` in `data/actions.json`, run by a small
+  interpreter in `sim/actions.js`.
+- **An ecosystem**: clover that grows logistically, and a three-step food chain that rises and falls with the
+  seasons.
+- **A fixed time step**: the world moves only in `tick()` (`sim/step.js`); speed means more ticks per frame, never
+  bigger ones, and brains are rationed per tick (time-slicing).
+- **A seeded, repeatable world**: one random generator, a save that is plain JSON, and `worldHash()` to prove
+  that two runs are the same.
+- **A window into a mind**: the MIND page draws every option the moff weighed and its share of the choice.
+- **One pointer for every device**: the mouse, the D-pad cursor and a gamepad all drive the same hand.
 
 ## How the examples are stored
 

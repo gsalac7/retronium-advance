@@ -13,5 +13,6 @@ import { example as garrison } from './garrison.js';
 import { example as beatline } from './beatline.js';
 import { example as skirmish } from './skirmish.js';
 import { example as homestead } from './homestead.js';
+import { example as terrarium } from './terrarium.js';
 
-export const EXAMPLES = [hello, skyline, lantern, orbit, firefly, hollowlight, stockroom, ricochet, skyfire, garrison, beatline, skirmish, homestead];
+export const EXAMPLES = [hello, skyline, lantern, orbit, firefly, hollowlight, stockroom, ricochet, skyfire, garrison, beatline, skirmish, homestead, terrarium];
