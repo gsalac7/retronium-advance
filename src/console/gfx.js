@@ -31,6 +31,7 @@ export class Gfx {
     this.lut = new Uint32Array(COLOR_COUNT);  // colour number -> real screen pixel, rebuilt each frame
     this.ram = null;                          // project memory (tiles, colours, maps), set by the runtime
     this.pad = false;                         // true: print("{A}") names the gamepad button, not the key
+    this.wasd = false;                        // true: the keys are the mouse layout, so "{L}" is Q and "{DPAD}" is WASD
     this.filter = '';                         // screen filter: '' (none), 'lcd' or 'dmg' (see setFilter)
     this.reset();
     if (canvas) {
@@ -295,7 +296,7 @@ export class Gfx {
     const fontName = o.font && FONTS[o.font] ? o.font : this.fontName;
     const font = FONTS[fontName];
     const scale = Math.max(1, Math.floor(o.scale || 1));
-    text = buttonWords(String(text), this.pad);
+    text = buttonWords(String(text), this.pad, this.wasd);
     if (o.shadow !== undefined && o.shadow !== null) this._text(text, this._sx(x) + scale, this._sy(y) + scale, o.shadow & 255, fontName, font, scale);
     return this._text(text, this._sx(x), this._sy(y), c & 255, fontName, font, scale) + this.camX - this.shakeX;
   }
@@ -322,7 +323,7 @@ export class Gfx {
     const o = typeof opts === 'object' && opts ? opts : { scale: opts };
     const fontName = o.font && FONTS[o.font] ? o.font : this.fontName;
     const lineW = (l) => [...l].reduce((w, ch) => w + glyph(ch, fontName).w + 1, 0);
-    const longest = Math.max(...buttonWords(String(text), this.pad).split('\n').map(lineW));
+    const longest = Math.max(...buttonWords(String(text), this.pad, this.wasd).split('\n').map(lineW));
     return longest ? (longest - 1) * Math.max(1, Math.floor(o.scale || 1)) : 0;
   }
 

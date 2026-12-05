@@ -122,8 +122,11 @@ export function glyph(ch, font = 'small') {
 
 // print("{A} to jump") shows the right name for whatever the player is holding.
 const KEY_NAMES = { A: 'Z', B: 'X', L: 'A', R: 'S', START: 'ENTER', SELECT: 'SHIFT', DPAD: 'ARROWS' };
+// ...and for a game that reads the mouse, whose keyboard layout is WASD + Q/E (see input.js)
+const WASD_NAMES = { ...KEY_NAMES, L: 'Q', R: 'E', DPAD: 'WASD' };
 const PAD_NAMES = { A: '(A)', B: '(B)', L: '[L]', R: '[R]', START: 'START', SELECT: 'SELECT', DPAD: 'D-PAD' };
-export function buttonWords(text, pad = false) {
+export function buttonWords(text, pad = false, wasd = false) {
   if (!text.includes('{')) return text;
-  return text.replace(/\{(A|B|L|R|START|SELECT|DPAD)\}/g, (_, k) => (pad ? PAD_NAMES : KEY_NAMES)[k]);
+  const names = pad ? PAD_NAMES : wasd ? WASD_NAMES : KEY_NAMES;
+  return text.replace(/\{(A|B|L|R|START|SELECT|DPAD)\}/g, (_, k) => names[k]);
 }

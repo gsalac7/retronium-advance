@@ -14,6 +14,11 @@
 //  left mouse button). attachPointer(canvas) listens to it, and it is
 //  latched once per tick in the same way, so mbtnp() is true for exactly
 //  one tick per click however short the click was.
+//
+//  A game that reads the mouse gets a second keyboard layout, the one
+//  PC games use: one hand on W/A/S/D, the other on the mouse. W A S D
+//  are then the D-pad (the arrows still work too) and L/R move from A/S
+//  to Q/E. The runtime turns it on with setWasd(), see usesMouse().
 // =====================================================================
 
 export const BUTTONS = ['left', 'right', 'up', 'down', 'a', 'b', 'l', 'r', 'start', 'select'];
@@ -23,6 +28,21 @@ export const KEYMAP = {
   KeyZ: 'a', KeyX: 'b', KeyA: 'l', KeyS: 'r',
   Enter: 'start', ShiftLeft: 'select', ShiftRight: 'select',
 };
+
+// The layout for games that use the mouse: WASD walks, so L and R step aside to Q and E.
+export const MOUSE_KEYMAP = {
+  ...KEYMAP,
+  KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right',
+  KeyQ: 'l', KeyE: 'r',
+};
+
+// The console functions that read the mouse. A game whose code calls any of them is a "mouse game".
+const MOUSE_CALL = /\b(mouse|mouseworld|mbtn|mbtnp|mbtnr|mwheel|cursor)\s*\(/;
+
+/** Does this project's code read the mouse? `files` is [{ name, code }]. Only .js files count. */
+export function usesMouse(files) {
+  return (files || []).some((f) => /\.js$/.test(f.name) && MOUSE_CALL.test(String(f.code)));
+}
 
 // Button numbers in the browser's "standard" gamepad layout. Both the bottom/right
 // face buttons and the left/top ones work as A/B, and the triggers double as L/R.
@@ -64,7 +84,10 @@ export function isEditable(el) {
 
 export class Input {
   constructor() {
-    this.keys = new Set();    // held on the keyboard
+    this.keys = new Set();    // buttons held on the keyboard
+    this.codes = new Map();   // which key is giving which button (KeyA -> 'left'), so letting go of one key
+                              // doesn't let go of a button another key is still holding
+    this.wasd = false;        // the mouse layout (MOUSE_KEYMAP) is on
     this.virtual = new Set(); // held via on-screen buttons (or tests)
     this.tapped = new Set();  // pressed since the last tick, even if already let go (so quick taps count)
     this.cur = new Set();     // snapshot for this tick
@@ -95,26 +118,44 @@ export class Input {
 
   attach(target = window) {
     target.addEventListener('keydown', (e) => {
-      const b = KEYMAP[e.code];
+      const b = this.keymap[e.code];
       if (!b || !this.enabled || isEditable(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault(); // stop arrows from scrolling the page
+      this.codes.set(e.code, b);
       this.keys.add(b);
       this.tapped.add(b);
       this.device = 'keys';
       this.pointerUsed = false;
     });
     target.addEventListener('keyup', (e) => {
-      const b = KEYMAP[e.code];
-      if (b) this.keys.delete(b);
+      // look up what this key pressed when it went down: the layout may have changed since
+      if (!this.codes.has(e.code)) return;
+      this.codes.delete(e.code);
+      this._heldFromCodes();
     });
-    target.addEventListener('blur', () => this.keys.clear());
+    target.addEventListener('blur', () => this.releaseKeys());
   }
+
+  /** The keyboard layout in use: KEYMAP, or MOUSE_KEYMAP for a game that reads the mouse. */
+  get keymap() { return this.wasd ? MOUSE_KEYMAP : KEYMAP; }
+
+  /** Turn the mouse layout (WASD moves, Q/E are L/R) on or off. */
+  setWasd(on) {
+    if (this.wasd === !!on) return;
+    this.wasd = !!on;
+    this.releaseKeys();   // a key held across the switch would mean something else now
+  }
+
+  /** Forget every key held on the keyboard (the window lost focus, say). */
+  releaseKeys() { this.codes.clear(); this.keys.clear(); }
+
+  _heldFromCodes() { this.keys = new Set(this.codes.values()); }
 
   press(b) { this.virtual.add(b); }
   release(b) { this.virtual.delete(b); }
 
   reset() {
-    this.keys.clear(); this.virtual.clear(); this.tapped.clear(); this.cur.clear(); this.prev.clear();
+    this.releaseKeys(); this.virtual.clear(); this.tapped.clear(); this.cur.clear(); this.prev.clear();
     // (this.ignore is left alone: the shell sets it just before or after starting a game)
     this.mkeys.clear(); this.mtapped.clear(); this.mcur.clear(); this.mprev.clear();
     this.wheelAcc = 0; this.wheel = 0;

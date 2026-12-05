@@ -127,6 +127,11 @@ Exported games and `play.html` also show touch buttons on phones and tablets.
 
 Analogue triggers count as L and R once squeezed about a third of the way.
 
+**Games that use the mouse** get the keyboard layout PC games use, one hand on the keys and one on the mouse:
+W A S D work as the D-pad (the arrow keys still work too), so L and R move to Q and E. A game counts as using the
+mouse when its code calls `mouse`, `mouseworld`, `mbtn`, `mbtnp`, `mbtnr`, `mwheel` or `cursor`. `print("{L}")`
+then shows `Q` and `print("{DPAD}")` shows `WASD`, and the Controls pane under the screen lists the keys in use.
+
 ## Mouse
 
 Games can also read a pointer: the mouse, or a finger on a touch screen.

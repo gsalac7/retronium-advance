@@ -21,6 +21,7 @@
 import { explainError } from '../help/errors.js';
 import { SCREEN_W, SCREEN_H, FPS, rgb15, PATTERN_ROWS, ROWS_PER_BEAT } from './specs.js';
 import { Juice } from './juice.js';
+import { usesMouse } from './input.js';
 import { collisionApi } from './collide.js';
 import { Dialog } from './dialog.js';
 import { compileProject, errorPlace } from './modules.js';
@@ -110,6 +111,7 @@ export class Runtime {
 
     try {
       this.project = compileProject(cart.files, this._api(), { live: this.live });
+      this._noticeMouse();
       this._loading = true;
       this.fns = this.project.run('main.js');
       this._loading = false;
@@ -193,10 +195,20 @@ export class Runtime {
     let r;
     try { r = this.project.swap(changes); } finally { this._loading = false; }
     if (r.fns) this.fns = r.fns;
+    this._noticeMouse();   // an edit may have added (or taken out) the game's first mouse() call
     // a scene object that was made anew (rather than kept): carry on in the new one
     if (r.replaced.has(this.current)) this.current = r.replaced.get(this.current);
     if (this.sceneFade && r.replaced.has(this.sceneFade.next)) this.sceneFade.next = r.replaced.get(this.sceneFade.next);
     return r;
+  }
+
+  // A game that reads the mouse gets the WASD keyboard layout (input.js says why). Looked for in the
+  // code rather than waited for at the first mouse() call, so the keys are right from the first frame.
+  _noticeMouse() {
+    const p = this.project;
+    const on = usesMouse(p.names().map((name) => ({ name, code: p.source(name) })));
+    this.input.setWasd?.(on);
+    this.gfx.wasd = on;
   }
 
   // The game crashed just after a live edit: go back to the code from before and carry on.

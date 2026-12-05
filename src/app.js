@@ -10,7 +10,7 @@
 
 import { vimKeysOn, setVimKeys } from './editors/vim-keys.js';
 import { Gfx } from './console/gfx.js';
-import { Input, KEYMAP, isEditable } from './console/input.js';
+import { Input, isEditable } from './console/input.js';
 import { Sound } from './console/sound.js';
 import { Runtime } from './console/runtime.js';
 import { MAP_COUNT, FILE_COUNT, newMap, SONG_COUNT, SFX_COUNT, INSTRUMENT_COUNT, newInstrument } from './console/specs.js';
@@ -72,6 +72,7 @@ const runtime = new Runtime({
     showIdle(false);
     device.setRunning(on);
     input.enabled = on && document.activeElement === canvas;
+    if (pane === 'controls') renderPane();   // a game that reads the mouse moves some keys
     if (!on) sound.setRam(cart);
   },
 });
@@ -525,7 +526,7 @@ $('#btn-full').addEventListener('click', () => { $('#screen-wrap').requestFullsc
 // The game only gets the keyboard while the screen has focus, so typing in an
 // editor never moves the player (and playing never types into your code).
 canvas.addEventListener('focus', () => { input.enabled = runtime.running; });
-canvas.addEventListener('blur', () => { input.enabled = false; input.keys.clear(); });
+canvas.addEventListener('blur', () => { input.enabled = false; input.releaseKeys(); });
 canvas.addEventListener('mousedown', () => canvas.focus());
 
 document.addEventListener('keydown', (e) => {
@@ -597,15 +598,19 @@ function renderPane() {
     if (atEnd && logs.length) body.scrollTop = body.scrollHeight;
   } else if (pane === 'controls') {
     const keyName = (code) => code.replace('Arrow', '').replace('Key', '').replace('ShiftLeft', 'Shift');
+    // a game that reads the mouse uses the WASD layout (input.js): show every key that works
+    const keymap = input.keymap;
     const rows = ['up', 'down', 'left', 'right', 'a', 'b', 'l', 'r', 'start', 'select'].map((b) => {
-      const key = Object.entries(KEYMAP).find(([, v]) => v === b)[0];
+      const keys = Object.entries(keymap).filter(([code, v]) => v === b && code !== 'ShiftRight').map(([code]) => h('kbd', {}, keyName(code)));
       const padNames = { a: 'A (bottom) or Y', b: 'B (right) or X', l: 'L1 / L2', r: 'R1 / R2', start: 'Start', select: 'Select / Back' };
-      return [h('span', {}, h('kbd', {}, keyName(key))), h('span', {}, [h('b', {}, b.toUpperCase()), ` · gamepad: ${padNames[b] || 'D-pad or left stick'}`])];
+      return [h('span', {}, keys.flatMap((k, i) => (i ? [' ', k] : [k]))), h('span', {}, [h('b', {}, b.toUpperCase()), ` · gamepad: ${padNames[b] || 'D-pad or left stick'}`])];
     });
-    body.replaceChildren(
+    body.replaceChildren(...[
       h('p.hint', { style: { marginTop: 0 } }, 'Click the game screen first so it has the keyboard. A gamepad works as soon as you press a button on it.'),
+      input.wasd && h('p.hint', {}, 'This game uses the mouse, so W A S D move as well as the arrows, and L and R are on Q and E.'),
       h('div.keys-help', {}, rows.flat()),
-      h('p.hint', {}, h('kbd', {}, 'Esc'), ' stops the game. ', h('kbd', {}, 'Ctrl/⌘ Enter'), ' runs it from anywhere.'));
+      h('p.hint', {}, h('kbd', {}, 'Esc'), ' stops the game. ', h('kbd', {}, 'Ctrl/⌘ Enter'), ' runs it from anywhere.'),
+    ].filter(Boolean));
   } else {
     const search = h('input.text.ref-search', { type: 'text', placeholder: 'Search the console functions…', spellcheck: false });
     const out = h('div');
