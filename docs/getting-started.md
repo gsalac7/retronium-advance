@@ -8,6 +8,9 @@ There is nothing to install and no account: open the page and start.
 > steps, typing into a box beside the text while the game runs and changes on the console. No experience needed.
 > [Lily Leap](build-lily-leap.md) is a shorter one about jumping.
 
+The first time you open the workshop, a **Welcome** window offers three ways in: start that lesson, play the small
+game that is already on the console, or start an empty project. **Project → Where to start…** brings it back.
+
 ## A look around
 
 The workshop has three columns.

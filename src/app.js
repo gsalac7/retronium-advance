@@ -31,6 +31,7 @@ import { createDevice, SHELLS, FILTERS } from './device.js';
 import { BootScreen } from './console/boot-screen.js';
 import { Achievements } from './achievements.js';
 import { makeResizable } from './splitters.js';
+import { showWelcome } from './welcome.js';
 
 // The look (theme, window style, fonts) is applied before anything is drawn.
 const settings = loadSettings();
@@ -336,7 +337,7 @@ async function exportGame() {
   const menu = $('#project-menu'), list = menu.querySelector('.menu-list');
   $('#btn-project').addEventListener('click', (e) => { e.stopPropagation(); list.hidden = !list.hidden; });
   document.addEventListener('click', () => { list.hidden = true; });
-  const acts = { new: newProject, shelf: showShelf, examples: showExamples, open: openFile, download: downloadProject, export: exportGame };
+  const acts = { welcome, new: newProject, shelf: showShelf, examples: showExamples, open: openFile, download: downloadProject, export: exportGame };
   list.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) acts[b.dataset.act](); });
 }
 
@@ -817,6 +818,16 @@ async function keepDemo(code, title = '', lent = null) {
 }
 
 const exampleNames = new Map();     // example id -> the name its project gets
+/** The welcome window: the lesson, the game on the console, or an empty project (src/welcome.js). */
+function welcome() {
+  showWelcome(modal, {
+    lesson: () => openTab('guide', { page: 'build-acorn-rush' }),
+    play: run,
+    blank: newProject,
+    examples: showExamples,
+  }, `“${cart.name}”`);
+}
+
 /**
  * An "open:" link in the Guide: open an example game in the Code tab at `file`, with the first
  * `find` selected. If that example is the open project already, nothing is rebuilt; if you opened
@@ -883,6 +894,8 @@ window.addEventListener('beforeunload', () => { if (dirty) saveNow(); });
   }
   renderPane();
   followAddress();     // index.html#guide/<page> opens the Guide there
+  // A first visit is greeted with where to start, unless a link already said where to go.
+  if (!loaded && !location.hash) welcome();
 })();
 
 // for the browser's developer console, and for automated checks

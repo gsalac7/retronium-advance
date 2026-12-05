@@ -40,7 +40,7 @@ Run `npm test` after any change to the console, the project format or the exampl
 - `src/cart.js` the project format (in memory and as JSON). `src/storage.js` IndexedDB shelf.
 - `src/settings.js` themes, the theme editor and fonts (colours are CSS variables; `css/skin.css` is the 16-bit window style).
   `src/device.js` + `css/device.css` the screen frame and input lights; `src/splitters.js` resizable columns; `src/console/boot-screen.js` its start-up animation; `src/achievements.js` trophies.
-- `src/app.js` the workshop shell. `src/editors/` one file per tab (`minimap.js` and `vim-keys.js` are shared helpers); `shared.js` documents the editor contract.
+- `src/app.js` the workshop shell; `src/welcome.js` the window a first visit sees. `src/editors/` one file per tab (`minimap.js` and `vim-keys.js` are shared helpers); `shared.js` documents the editor contract.
 - `src/export.js` + `src/player.js` single-file game export and the editor-less player (`play.html`).
 - `src/examples/` the example games, built in code with `util.js` helpers. Register new ones in `index.js`.
 - `docs/` Markdown guides, listed in `docs/nav.json`. They are shown in the workshop's Guide tab
