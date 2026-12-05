@@ -1,6 +1,6 @@
 # The example games
 
-Fourteen games come with Retronium Advance. Each is a complete project made with the same tools you have,
+Fifteen games come with Retronium Advance. Each is a complete project made with the same tools you have,
 and each was written to be read: short files, plenty of comments, nothing hidden.
 
 Open one from **Project ▾ → Example games**. It becomes a project of your own, so change anything you like;
@@ -25,6 +25,7 @@ lines to see which file does what. Change a number, press Run again, see what ha
 | Reedmarch | turn-based tactics | 43 | a turn as a state machine, movement ranges and A*, a combat forecast, a utility AI, undo and rewind |
 | Puddlewick | cosy farm and shop sim | 49 | a game clock apart from frames, state machines from data, catching up on unwatched time, inventory and grid UI, a balanced economy, villager timetables, a versioned save |
 | Moffhollow | simulation god game | 57 | utility AI with needs and smart objects, a state machine and a behaviour tree, a self-balancing food chain, a fixed time step with fast-forward, time-slicing, seeded worlds and a fingerprint, a lab that tunes numbers |
+| Deepwell | explore-and-unlock platformer | 49 | a hero state machine with a transition table, abilities as flags, a world proof that finds soft locks, rooms as text on one grid, camera look-ahead and room bounds, hit-stop and telegraphs |
 
 ## Hello, Advance
 
@@ -327,6 +328,42 @@ What it shows:
   that two runs are the same.
 - **A window into a mind**: the MIND page draws every option the moff weighed and its share of the choice.
 - **One pointer for every device**: the mouse, the D-pad cursor and a gamepad all drive the same hand.
+
+## Deepwell
+
+> There is a full walk-through of how this game is built, with exercises: [the tutorial](tutorial-deepwell.md).
+
+The village well has run dry, and Wren, the well-keeper's apprentice, climbs down with a copper ladle to find out
+why. Below is one connected world of 34 rooms in four areas: the Mossway, the Cistern, the Kiln and the Hush.
+Five charms are hidden in it (a wall grip, a dash, swimming, a stomp and a second jump), and each one opens paths
+you have already walked past. Nine kinds of creature warn you before they strike, three bosses each test the
+charm found just before them, wellstones save the game, and the map fills in as you go, with a count of what you
+have found and a speedrun clock. The game teaches with pictures of buttons, not sentences, and before you play
+it proves that the world can be finished.
+
+D-pad to move, A to jump (and swim, and kick off walls), B to swing the ladle, R (or L) to dash, down and B in the air to
+stomp, SELECT for the map, START to pause. Menus can be clicked with the mouse.
+
+What it shows:
+
+- **A state machine with a table**: Wren is always in one of twelve states, and `NEXT` in `hero/core.js` lists
+  which state may follow which. `go()` is the only way to change state, and it refuses (and logs) any move the
+  table does not list.
+- **Abilities are flags**: the save record in `record.js` holds a list of words like `'dash'` and `'boss1'`.
+  The hero asks `has('dash')` before dashing, and `rooms.js` asks the same question before painting a gate.
+  Rooms are repainted from their text plus the record, so saving is one call and nothing gets out of step.
+- **A world proof**: `logic.js` searches every (room, flags) state from the start, then walks backwards from the
+  ending to find soft locks. It also checks the charms come in order and that each one is needed. The title
+  screen says `WORLD CHECKED` or `WORLD CHECK FAILED`.
+- **Rooms as text on one grid**: every room in `data/rooms-*.json` is typed one character per 16-pixel block and
+  says where it sits on a grid of screens. Walking off an edge leads to whichever room owns the next cell, and
+  the map screen is the same grid drawn small.
+- **A platformer camera**: `camera.js` looks ahead the way Wren faces, follows up and down lazily (but hurries
+  near the edges) and stays inside the room.
+- **Feel**: coyote time and a jump buffer, a heavier fall, one-way planks and rafts in `mover.js`, hit-stop
+  that keeps your button presses, knock-back, blinking invulnerability, squash and stretch, and screen shake.
+- **Telegraphs**: every creature in `foes/` stops and shakes before it attacks, and rests afterwards. That rest
+  is the opening.
 
 ## How the examples are stored
 
