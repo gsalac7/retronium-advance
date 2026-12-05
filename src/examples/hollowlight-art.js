@@ -21,8 +21,9 @@
 //            the warden's pot lid                            0 (lid: 4)
 //    32-46   16x16 things: pillar, pedestal, stairs, sparkpot,
 //            bell shrine, the shopkeeper owl                 1, 0, 4
-//    96-108  the lamplighter: front, back, side (2 frames
-//            each) and curled up for the dodge roll          2
+//    96-108  the lamplighter (spiky hair, a blade on the back):
+//            front, back, side (2 frames each), and curled
+//            up for the dodge roll                           2
 //    160-180 the creatures, 16x16 each                       3-6
 //    224-258 item icons, 8x8 each (see data/items.json)      0
 //    288-300 the four bosses, 32x32 each                     12, 5, 4, 14
@@ -46,9 +47,11 @@ export const PALETTES = {
   // the room: the game repaints these for each floor (see data/floors.json)
   1: ['#000000', '#120d14', '#2a1c22', '#3b2830', '#4a3028', '#6b4636', '#9a6b48', '#3a2a2c',
     '#4b3836', '#5c4640', '#0a0810', '#241a20', '#5a3a22', '#8a5c30', '#e0b050', '#ffd870'],
-  // the lamplighter: 2 face, 3-5 cloak, 6-7 lantern, 8 scarf, 9 boots
-  2: ['#000000', '#14101c', '#ffe8c8', '#27386a', '#4160a8', '#7a9be0', '#ffd54a', '#f08a3c',
-    '#d8504a', '#6a4630', '#ffffff'],
+  // the lamplighter (see the drawing further down for what each slot is)
+  //   1 outline  2 skin     3 skin dk  4 hair dk  5 hair     6 hair lt  7 tunic dk
+  2: ['#000000', '#1a1424', '#ffdcb4', '#d4946c', '#a8742a', '#e8c04c', '#fff2a8', '#182038',
+    // 8 tunic    9 tunic lt a steel dk b steel    c steel lt d scarf    e leather  f eyes
+    '#2c3a64', '#4a5e9a', '#4a5266', '#9aa4b8', '#e6eeff', '#c43c3a', '#6a4630', '#46d8e0'],
   // Creatures all use the slots the same way, so any creature can wear any of these:
   //   1 outline, 2 eye white, 3 body dark, 4 body, 5 body light, 6 bright bit, 7 second bit,
   //   8 darkest, 9 pupil, a shine
@@ -62,7 +65,8 @@ export const PALETTES = {
   // enemy shots are always pink, so they can never be mistaken for yours; 7-9 are warning reds
   8: ['#000000', '#3a0a30', '#ffffff', '#ffb0d8', '#ff50a0', '#c02080', '#7a1060', '#ff3030', '#ff9090', '#601010'],
   9: ['#000000', ...new Array(15).fill('#ffffff')],
-  10: ['#000000', '#5a1010', '#ffffff', '#ff7a20', '#ffb030', '#ffe070', '#ffffff', '#ffffff', '#c04010', '#5a1010', '#ffffff'],
+  10: ['#000000', '#5a1010', '#ffffff', '#ff7a20', '#ffb030', '#ffe070', '#ffffff', '#ffffff', '#c04010', '#5a1010', '#ffffff',
+    '#ffb030', '#ffffff', '#ff7a20', '#c04010', '#ffffff'],   // b-f: so the lamplighter flashes whole during a rush
   12: ['#000000', '#1a0e10', '#fff6e0', '#6a3020', '#a04828', '#d87838', '#ffd050', '#e04040', '#40181a', '#0c0810', '#ffffff'],
   13: ['#000000', '#1a3a6a', '#ffffff', '#4a8ad0', '#80c0f0', '#c0e8ff', '#ffffff', '#c0e8ff', '#3a6ab0', '#1a3a6a', '#ffffff'],
   14: ['#000000', '#0a0818', '#fff6e0', '#2a2460', '#4840a0', '#8078d8', '#ffd860', '#ff5a8a', '#16123a', '#06040c', '#ffffff'],
@@ -204,36 +208,54 @@ function smallThings(cart) {
 }
 
 // ---- the lamplighter ----------------------------------------------------
+//
+// Hand-placed pixels this time, not shapes: a face this small needs every pixel chosen.
+// A young swordsman with a big crown of spiky hair, a red scarf, one steel shoulder
+// guard and a broad blade strapped across the back (its hilt peeks over a shoulder).
+// The light comes from the top left, like everything else in the game: the hair is
+// palest on the left, darker on the right. Slots (palette 2):
+//   1 outline   2 skin   3 skin shadow   4-6 hair dark, mid, light   7-9 tunic dark, mid, light
+//   a-c steel dark, mid, light   d scarf   e leather   f eyes (the lamplight in them)
+
+const HERO = {
+  front: [
+    '......1..1...11.', '.....161161.1cb1', '...16655555411e1', '.1656555555441e1',
+    '165555565554abcb', '.165555555541111', '..15452452451...', '..142222222241..',
+    '..14212221241...', '...12f222f31....', '..1dd2223ddd1...', '..1d998888bcb1..',
+    '.1b18988887ab1..', '1b12eeeeeeee21..', '1...17811781....', '....1ee1.1ee1...',
+  ],
+  back: [
+    '.11...1..1......', '1bc1.161161.....', '1e11455555661...', '1e1445555556561.',
+    'bcba455565555561', '111145555555561.', '..14555555541...', '..14555455541...',
+    '...145454541....', '....13333331....', '..1ddddddddd1...', '..1bcba888891...',
+    '..1288cb888921..', '..12eeeecbee21..', '....17811781b1..', '....1ee1.1ee1...',
+  ],
+  side: [
+    '......1..1......', '....1611611.....', '..11665555541...', '.1665555555541..',
+    '16555555555541..', '.1655555542221..', '1c1555554522221.', '1b145555422f221.',
+    '.1e14555432221..', '..1e1454132231..', '...1a1ddd331....', '..1dd889999bc1..',
+    '...1d888899221..', '....1eeeeeeee1..', '....1781.1781...', '...1ee1..1eee1..',
+  ],
+  // curled into a ball for the dodge roll (the game spins it)
+  roll: [
+    '................', '................', '......1111......', '....11666511....',
+    '...1655555541...', '..165555555541..', '..155565555541..', '.1555555555441..',
+    '.1dddddddddd41..', '.1888888889981..', '.1788888889981..', '..17888888881...',
+    '..1b7788888e1...', '...1cb77ee11....', '....111111......', '................',
+  ],
+};
+
+// A walk is two pictures: the second only changes the feet, so it reuses the body.
+const step2 = (rows, feet) => [...rows.slice(0, 14), ...feet];
 
 function lamplighter(cart) {
-  // step: 0 or 1, which foot is forward. view: 'front', 'back' or 'side' (side looks right).
-  const pose = (view, step) => {
-    const c = canvas(16, 16);
-    c.ell(8, 11.5, 4.2, 3.6, 3).ell(8, 11, 3.6, 3, 4);          // the cloak
-    c.px(6 + step, 15, 9).px(9 - step, 15, 9);                  // boots
-    c.ell(8, 6.5, 3.6, 3.2, view === 'back' ? 4 : 2);           // the head
-    c.ell(8, 4.2, 4.6, 2.4, 3).box(3, 5, 10, 1, 3).box(6, 2, 4, 1, 4);   // a soft wide hat
-    if (view === 'front') c.px(6, 7, 1).px(9, 7, 1).box(5, 9, 6, 1, 8);
-    if (view === 'side') c.box(8, 5, 4, 3, 2).px(10, 7, 1).box(6, 9, 6, 1, 8).box(4, 5, 4, 4, 4);
-    if (view === 'back') c.box(5, 9, 6, 1, 8).px(8, 10, 8).px(8, 11, 8);
-    c.outline();
-    // the lantern, with a pixel of shine; behind the cloak when seen from the back
-    if (view !== 'back') {
-      const lx = view === 'side' ? 12 : 12, ly = 10 + step;
-      c.box(lx, ly, 2, 3, 6).px(lx, ly, 10).px(lx, ly - 1, 1).px(lx + 1, ly - 1, 1).px(lx, ly + 3, 7).px(lx + 1, ly + 3, 7);
-    }
-    return c;
-  };
-  put(cart, 96, 2, pose('front', 0));
-  put(cart, 98, 2, pose('front', 1));
-  put(cart, 100, 2, pose('back', 0));
-  put(cart, 102, 2, pose('back', 1));
-  put(cart, 104, 2, pose('side', 0));
-  put(cart, 106, 2, pose('side', 1));
-  // curled into a ball for the dodge roll (the game spins it)
-  const roll = canvas(16, 16);
-  roll.ball(8, 9, 4.6, 4.6, 3, 4, 5).box(5, 8, 6, 1, 8).px(10, 6, 6).px(11, 7, 6).outline();
-  put(cart, 108, 2, roll);
+  draw(cart, 96, 2, 16, HERO.front);
+  draw(cart, 98, 2, 16, step2(HERO.front, ['1...1ee11781....', '....1111.1ee1...']));
+  draw(cart, 100, 2, 16, HERO.back);
+  draw(cart, 102, 2, 16, step2(HERO.back, ['....1ee11781b1..', '....1111.1ee1...']));
+  draw(cart, 104, 2, 16, HERO.side);
+  draw(cart, 106, 2, 16, step2(HERO.side, ['......17881.....', '.....1eeee1.....']));
+  draw(cart, 108, 2, 16, HERO.roll);
 }
 
 // ---- the creatures (16x16 each; data/enemies.json says which is which) ----
